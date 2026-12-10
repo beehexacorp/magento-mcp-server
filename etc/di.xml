@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Magento\Framework\Session\SessionStartChecker">
+        <plugin name="beehexa_mcp_skip_session" type="Beehexa\McpServer\Plugin\Session\SkipSessionForMcpEndpoint"/>
+    </type>
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="beehexa_mcp_token_generate" xsi:type="object">Beehexa\McpServer\Console\Command\GenerateTokenCommand</item>
+            </argument>
+        </arguments>
+    </type>
+</config>

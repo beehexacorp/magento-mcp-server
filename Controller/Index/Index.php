@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Controller\Index;
 
+use Beehexa\McpServer\Model\Auth\BearerValidator;
 use Beehexa\McpServer\Model\Http\InvalidBodyException;
 use Beehexa\McpServer\Model\Http\JsonRpcBodyParser;
 use Beehexa\McpServer\Model\Http\Psr7Bridge;
@@ -40,7 +41,8 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         private readonly JsonRpcBodyParser $bodyParser,
         private readonly Psr7Bridge $psr7Bridge,
         private readonly ServerFactory $serverFactory,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly BearerValidator $bearerValidator
     ) {
     }
 
@@ -48,6 +50,12 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
     {
         if (!$this->request->isPost()) {
             return $this->methodNotAllowed();
+        }
+
+        // Authenticate before reading or decoding the body.
+        if (!$this->bearerValidator->fromRequest($this->request)) {
+            return $this->jsonRpcError(401, -32001, 'Unauthorized')
+                ->setHeader('WWW-Authenticate', 'Bearer realm="beehexa-mcp"', true);
         }
 
         $body = (string)$this->request->getContent();
