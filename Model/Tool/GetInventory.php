@@ -33,6 +33,9 @@ class GetInventory implements ToolInterface
 {
     private const MSI_MODULES = ['Magento_InventoryApi', 'Magento_InventorySalesApi'];
     private const MAX_SKU_LENGTH = 64;
+    /** Product types whose stock lives on their children. */
+    private const COMPOSITE_TYPES = ['configurable', 'bundle', 'grouped'];
+    private const COMPOSITE_NOTE = 'This product type has no own quantity (composite product); query its child SKUs.';
 
     public function __construct(
         private readonly ProductRepositoryInterface $productRepository,
@@ -98,7 +101,7 @@ class GetInventory implements ToolInterface
 
         return $this->isMsiEnabled()
             ? $result + $this->msiStock((string)$product->getSku(), $website)
-            : $result + $this->legacyStock((string)$product->getSku());
+            : $result + $this->legacyStock((string)$product->getSku(), (string)$product->getTypeId());
     }
 
     private function isMsiEnabled(): bool
@@ -115,16 +118,23 @@ class GetInventory implements ToolInterface
     /**
      * @return array<string, mixed>
      */
-    private function legacyStock(string $sku): array
+    private function legacyStock(string $sku, string $typeId): array
     {
         $item = $this->stockRegistry->getStockItemBySku($sku);
+        $composite = in_array($typeId, self::COMPOSITE_TYPES, true);
 
-        return [
+        $result = [
             'msi' => false,
-            'qty' => (float)$item->getQty(),
+            // A composite's own stock item qty is meaningless (usually 0); don't let it read as "sold out".
+            'qty' => $composite ? null : (float)$item->getQty(),
             'is_in_stock' => (bool)$item->getIsInStock(),
             'manage_stock' => (bool)$item->getManageStock(),
         ];
+        if ($composite) {
+            $result['note'] = self::COMPOSITE_NOTE;
+        }
+
+        return $result;
     }
 
     /**
@@ -161,7 +171,7 @@ class GetInventory implements ToolInterface
         ];
 
         if ($stocks !== [] && array_filter(array_column($stocks, 'salable_qty'), static fn ($q) => $q !== null) === []) {
-            $result['note'] = 'This product type has no own quantity (composite product); query its child SKUs.';
+            $result['note'] = self::COMPOSITE_NOTE;
         }
 
         return $result;

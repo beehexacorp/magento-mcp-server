@@ -102,6 +102,16 @@ class GetInventoryTest extends TestCase
         $this->assertArrayNotHasKey('stocks', $result);
     }
 
+    public function testMsiDisabledCompositeHasNullQtyAndNote(): void
+    {
+        $this->modules->method('isEnabled')->willReturn(false);
+
+        $result = $this->tool()->execute('CONF-1');
+
+        $this->assertNull($result['qty']);
+        $this->assertStringContainsString('child', $result['note']);
+    }
+
     public function testMsiEnabledReportsSalableQtyPerStockAndSources(): void
     {
         $this->modules->method('isEnabled')->willReturn(true);

@@ -119,7 +119,10 @@ class OrderMapperTest extends TestCase
         $shipping->method('getAddress')->willReturn($address);
         $assignment = $tc->createMock(ShippingAssignmentInterface::class);
         $assignment->method('getShipping')->willReturn($shipping);
-        $ext = $tc->createMock(OrderExtensionInterface::class);
+        // OrderExtensionInterface is generated: with a cold generated/ dir it may lack the method.
+        $ext = method_exists(OrderExtensionInterface::class, 'getShippingAssignments')
+            ? $tc->createMock(OrderExtensionInterface::class)
+            : $tc->getMockBuilder(OrderExtensionInterface::class)->addMethods(['getShippingAssignments'])->getMockForAbstractClass();
         $ext->method('getShippingAssignments')->willReturn([$assignment]);
         $o->method('getExtensionAttributes')->willReturn($ext);
 
