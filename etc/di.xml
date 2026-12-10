@@ -18,6 +18,7 @@
         <arguments>
             <argument name="tools" xsi:type="array">
                 <item name="get_inventory" xsi:type="object">Beehexa\McpServer\Model\Tool\GetInventory</item>
+                <item name="find_product" xsi:type="object">Beehexa\McpServer\Model\Tool\FindProduct</item>
             </argument>
         </arguments>
     </type>

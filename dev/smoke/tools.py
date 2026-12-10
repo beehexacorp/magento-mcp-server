@@ -68,4 +68,30 @@ if "get_inventory" in names:
     check("get_inventory unknown website -> isError listing known codes",
           res and res.get("isError") is True and "base" in res["content"][0]["text"], res)
 
+# --- find_product -------------------------------------------------------------------------------
+if "find_product" in names:
+    res, sc = result("find_product", {"query": "24-MB01"})
+    check("find_product auto exact SKU 24-MB01 -> 1 item, price 34",
+          sc and sc["matched_by"] == "sku_exact" and sc["total_count"] == 1
+          and sc["items"][0]["sku"] == "24-MB01" and sc["items"][0]["price"] == 34, sc)
+    res, sc = result("find_product", {"query": "Duffle"})
+    check("find_product auto 'Duffle' -> name contains, 3 matches",
+          sc and sc["matched_by"] == "name_contains" and sc["total_count"] == 3 and len(sc["items"]) == 3, sc)
+    res, sc = result("find_product", {"query": "24-MB", "by": "sku"})
+    check("find_product by=sku '24-MB' -> 6", sc and sc["total_count"] == 6, sc)
+    res, sc = result("find_product", {"query": "MH01", "by": "sku", "page_size": 5, "page": 2})
+    check("find_product by=sku 'MH01' page 2 of size 5 -> total 16, 5 items",
+          sc and sc["total_count"] == 16 and len(sc["items"]) == 5 and sc["page"] == 2, sc)
+    res, err = result("find_product", {"query": "Hoodie", "by": "name", "page_size": 500})
+    check("find_product page_size 500 -> clear invalid-params error naming the 100 limit",
+          res is None and err["code"] == -32602 and "100" in err["message"], err)
+    res, sc = result("find_product", {"query": "Hoodie", "by": "name", "page_size": 100})
+    check("find_product 'Hoodie' page_size 100 -> 100 items of 198",
+          sc and sc["total_count"] == 198 and len(sc["items"]) == 100, sc)
+    res, sc = result("find_product", {"query": "zzz-no-such-thing"})
+    check("find_product no match -> empty list, not error",
+          sc and sc["items"] == [] and sc["total_count"] == 0 and not res.get("isError"), res)
+    keys = set().union(*(i.keys() for i in result("find_product", {"query": "Hoodie", "by": "name"})[1]["items"]))
+    check("find_product items are allowlisted", keys == {"id", "sku", "name", "type", "status", "visibility", "price"}, keys)
+
 sys.exit(1 if failures else 0)
