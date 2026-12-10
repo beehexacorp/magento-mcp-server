@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace Beehexa\McpServer\Controller\Index;
 
 use Beehexa\McpServer\Model\Auth\BearerValidator;
+use Beehexa\McpServer\Model\Config;
 use Beehexa\McpServer\Model\Http\InvalidBodyException;
 use Beehexa\McpServer\Model\Http\JsonRpcBodyParser;
 use Beehexa\McpServer\Model\Http\Psr7Bridge;
@@ -42,12 +43,18 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         private readonly Psr7Bridge $psr7Bridge,
         private readonly ServerFactory $serverFactory,
         private readonly LoggerInterface $logger,
-        private readonly BearerValidator $bearerValidator
+        private readonly BearerValidator $bearerValidator,
+        private readonly Config $config
     ) {
     }
 
     public function execute(): ResultInterface
     {
+        // Disabled in admin: behave as if the route did not exist, for every method and caller.
+        if (!$this->config->isEnabled()) {
+            return $this->noCache($this->rawFactory->create()->setHttpResponseCode(404)->setContents(''));
+        }
+
         if (!$this->request->isPost()) {
             return $this->methodNotAllowed();
         }

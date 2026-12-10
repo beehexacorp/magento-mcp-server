@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Acl/etc/acl.xsd">
+    <acl>
+        <resources>
+            <resource id="Magento_Backend::admin">
+                <!--
+                    Beehexa_Base's menu (Beehexa_Base::top_level) points at resource Beehexa_Base::hexasync,
+                    but magento-base does not declare it in an acl.xml. Declared here (ACL files merge by id)
+                    so a restricted role can be granted it and the parent menu renders.
+                -->
+                <resource id="Beehexa_Base::hexasync" title="HexaSync" translate="title" sortOrder="20">
+                    <resource id="Beehexa_McpServer::config" title="MCP Server" translate="title" sortOrder="50"/>
+                </resource>
+            </resource>
+        </resources>
+    </acl>
+</config>

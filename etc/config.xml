@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <beehexa_mcp>
+            <general>
+                <!-- Off until an admin turns it on: a fresh install exposes nothing. -->
+                <enabled>0</enabled>
+            </general>
+        </beehexa_mcp>
+    </default>
+</config>

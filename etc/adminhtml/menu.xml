@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="Beehexa_McpServer::mcp_server" title="MCP Server" translate="title" module="Beehexa_McpServer"
+             sortOrder="50" parent="Beehexa_Base::top_level" action="beehexa_mcp/config/index"
+             resource="Beehexa_McpServer::config"/>
+    </menu>
+</config>

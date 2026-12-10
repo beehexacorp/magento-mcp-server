@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <!-- Tab "beehexa" is declared by Beehexa_Base. -->
+        <section id="beehexa_mcp" translate="label" type="text" sortOrder="950" showInDefault="1" showInWebsite="0" showInStore="0">
+            <label>MCP Server</label>
+            <tab>beehexa</tab>
+            <resource>Beehexa_McpServer::config</resource>
+            <group id="general" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>General</label>
+                <comment><![CDATA[Endpoint URL and access token: <strong>HexaSync &gt; MCP Server</strong>.]]></comment>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Enable MCP Endpoint</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>When disabled, /beehexa-mcp answers 404 to everyone, even with a valid token.</comment>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

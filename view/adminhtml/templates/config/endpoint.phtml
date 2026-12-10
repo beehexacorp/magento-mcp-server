@@ -1,0 +1,81 @@
+<?php
+/**
+ * Copyright © Beehexa. All rights reserved.
+ *
+ * @var \Beehexa\McpServer\Block\Adminhtml\Config\Endpoint $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
+ */
+$issued = $block->getIssuedToken();
+$primaryUrl = $block->getPrimaryEndpointUrl();
+?>
+<section class="admin__page-section beehexa-mcp">
+    <div class="admin__page-section-title">
+        <span class="title"><?= $escaper->escapeHtml(__('Status')) ?></span>
+    </div>
+    <div class="admin__page-section-content">
+        <p>
+            <?php if ($block->isEnabled()): ?>
+                <strong><?= $escaper->escapeHtml(__('Endpoint enabled.')) ?></strong>
+            <?php else: ?>
+                <strong><?= $escaper->escapeHtml(__('Endpoint disabled')) ?></strong> —
+                <?= $escaper->escapeHtml(__('it answers 404 to everyone.')) ?>
+            <?php endif; ?>
+            <a href="<?= $escaper->escapeUrl($block->getConfigUrl()) ?>"><?= $escaper->escapeHtml(__('Change in configuration')) ?></a>
+        </p>
+        <p><?= $escaper->escapeHtml(__('Read-only: no tool can create, change or delete store data.')) ?></p>
+    </div>
+
+    <div class="admin__page-section-title">
+        <span class="title"><?= $escaper->escapeHtml(__('Endpoint URL')) ?></span>
+    </div>
+    <div class="admin__page-section-content">
+        <table class="admin__table-secondary">
+            <tbody>
+            <?php foreach ($block->getEndpointUrls() as $url => $stores): ?>
+                <tr>
+                    <td><code><?= $escaper->escapeHtml($url) ?></code></td>
+                    <td><?= $escaper->escapeHtml($stores) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="admin__page-section-title">
+        <span class="title"><?= $escaper->escapeHtml(__('Access Token')) ?></span>
+    </div>
+    <div class="admin__page-section-content">
+        <?php if ($issued !== null): ?>
+            <div class="message message-warning">
+                <?= $escaper->escapeHtml(__('Copy this token now. It is shown only once and cannot be recovered.')) ?>
+            </div>
+            <p><input type="text" class="admin__control-text" readonly="readonly" style="width:100%;font-family:monospace"
+                      id="beehexa-mcp-issued-token" value="<?= $escaper->escapeHtmlAttr($issued) ?>"/></p>
+            <?= /* @noEscape */ $secureRenderer->renderEventListenerAsTag('onclick', 'this.select()', '#beehexa-mcp-issued-token') ?>
+            <p><?= $escaper->escapeHtml(__('Example: connect Claude Code')) ?></p>
+            <pre style="white-space:pre-wrap"><?= $escaper->escapeHtml(
+                'claude mcp add --transport http magento ' . $primaryUrl
+                . ' --header "Authorization: Bearer ' . $issued . '"'
+            ) ?></pre>
+        <?php elseif ($block->hasToken()): ?>
+            <p><?= $escaper->escapeHtml(__('A token is set. It is stored as a hash and cannot be shown again.')) ?></p>
+        <?php else: ?>
+            <p><?= $escaper->escapeHtml(__('No token yet: every request is refused (401).')) ?></p>
+        <?php endif; ?>
+
+        <form method="post" id="beehexa-mcp-token-form" action="<?= $escaper->escapeUrl($block->getRegenerateUrl()) ?>">
+            <input name="form_key" type="hidden" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+            <button type="submit" class="action-primary">
+                <span><?= $escaper->escapeHtml($block->hasToken() ? __('Regenerate Token') : __('Generate Token')) ?></span>
+            </button>
+        </form>
+        <?php if ($block->hasToken()): ?>
+            <?= /* @noEscape */ $secureRenderer->renderEventListenerAsTag(
+                'onsubmit',
+                "return confirm('" . $escaper->escapeJs(__('The current token will stop working immediately. Continue?')) . "');",
+                '#beehexa-mcp-token-form'
+            ) ?>
+        <?php endif; ?>
+    </div>
+</section>
