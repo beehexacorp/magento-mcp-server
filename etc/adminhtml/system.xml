@@ -19,6 +19,14 @@
                     <comment>When disabled, /beehexa-mcp answers 404 to everyone, even with a valid token.</comment>
                 </field>
             </group>
+            <group id="privacy" translate="label" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Privacy</label>
+                <field id="expose_pii" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Expose Customer Personal Data</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment><![CDATA[<strong>Off by default.</strong> When Yes, order tools also return customer name, e-mail, phone, billing/shipping addresses and order comments, and that data is sent to the AI agent's model provider. IP addresses and payment details are never returned.]]></comment>
+                </field>
+            </group>
         </section>
     </system>
 </config>

@@ -6,7 +6,9 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Output;
 
+use Beehexa\McpServer\Model\Config;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
+use Magento\Sales\Api\Data\OrderAddressInterface;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Api\Data\OrderItemInterface;
 use Magento\Store\Model\ScopeInterface;
@@ -17,6 +19,10 @@ use Magento\Store\Model\StoreManagerInterface;
  * emitted. Anything else on the order (names, e-mail, phone, addresses, remote_ip,
  * x_forwarded_for, comments/status history, payment additional information, custom
  * attributes added by other modules) is dropped by construction.
+ *
+ * With beehexa_mcp/privacy/expose_pii = 1 the PII_FIELDS are appended (customer
+ * contact, billing/shipping address, status history comments). remote_ip,
+ * x_forwarded_for and payment additional information are never emitted.
  */
 class OrderMapper
 {
@@ -38,9 +44,13 @@ class OrderMapper
         'shipping_description', 'payment_method',
     ];
 
+    /** Appended to FIELDS only when the admin opted in to exposing PII. */
+    public const PII_FIELDS = ['customer', 'billing_address', 'shipping_address', 'status_history'];
+
     public function __construct(
         private readonly StoreManagerInterface $storeManager,
-        private readonly TimezoneInterface $timezone
+        private readonly TimezoneInterface $timezone,
+        private readonly Config $config
     ) {
     }
 
@@ -60,7 +70,7 @@ class OrderMapper
             $items[] = $this->item($item);
         }
 
-        return [
+        $out = [
             'entity_id' => (int)$order->getEntityId(),
             'increment_id' => (string)$order->getIncrementId(),
             'store_id' => $storeId,
@@ -88,6 +98,28 @@ class OrderMapper
             'payment_method' => $order->getPayment()?->getMethod(),
             'items' => $items,
         ];
+
+        if ($this->config->isPiiExposed()) {
+            $billing = $order->getBillingAddress();
+            $out['customer'] = [
+                'firstname' => $order->getCustomerFirstname(),
+                'lastname' => $order->getCustomerLastname(),
+                'email' => $order->getCustomerEmail(),
+                'telephone' => $billing?->getTelephone(),
+            ];
+            $out['billing_address'] = $this->address($billing);
+            $out['shipping_address'] = $this->address($this->shippingAddress($order));
+            $out['status_history'] = [];
+            foreach ($order->getStatusHistories() ?? [] as $history) {
+                $out['status_history'][] = [
+                    'created_at' => $this->utc($history->getCreatedAt()),
+                    'status' => $history->getStatus(),
+                    'comment' => $history->getComment(),
+                ];
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -99,6 +131,11 @@ class OrderMapper
         $summary = [];
         foreach (self::SUMMARY_FIELDS as $key) {
             $summary[$key] = $full[$key];
+        }
+        if (isset($full['customer'])) {
+            $name = trim(($full['customer']['firstname'] ?? '') . ' ' . ($full['customer']['lastname'] ?? ''));
+            $summary['customer_name'] = $name === '' ? null : $name;
+            $summary['customer_email'] = $full['customer']['email'];
         }
 
         return $summary;
@@ -121,6 +158,41 @@ class OrderMapper
             'price' => $this->amount($item->getPrice()),
             'row_total' => $this->amount($item->getRowTotal()),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function address(?OrderAddressInterface $address): ?array
+    {
+        if ($address === null) {
+            return null;
+        }
+
+        return [
+            'firstname' => $address->getFirstname(),
+            'lastname' => $address->getLastname(),
+            'company' => $address->getCompany(),
+            'street' => $address->getStreet(),
+            'city' => $address->getCity(),
+            'region' => $address->getRegion(),
+            'postcode' => $address->getPostcode(),
+            'country_id' => $address->getCountryId(),
+            'telephone' => $address->getTelephone(),
+        ];
+    }
+
+    private function shippingAddress(OrderInterface $order): ?OrderAddressInterface
+    {
+        $assignments = $order->getExtensionAttributes()?->getShippingAssignments() ?? [];
+        foreach ($assignments as $assignment) {
+            $address = $assignment->getShipping()?->getAddress();
+            if ($address !== null) {
+                return $address;
+            }
+        }
+
+        return null; // virtual order
     }
 
     private function storeCode(int $storeId): ?string

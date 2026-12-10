@@ -14,6 +14,7 @@ use Magento\Framework\App\Config\ScopeConfigInterface;
 class Config
 {
     public const XML_PATH_ENABLED = 'beehexa_mcp/general/enabled';
+    public const XML_PATH_EXPOSE_PII = 'beehexa_mcp/privacy/expose_pii';
 
     public function __construct(private readonly ScopeConfigInterface $scopeConfig)
     {
@@ -22,5 +23,13 @@ class Config
     public function isEnabled(): bool
     {
         return $this->scopeConfig->isSetFlag(self::XML_PATH_ENABLED);
+    }
+
+    /**
+     * Admin opt-in to include customer contact data, addresses and order comments in tool output.
+     */
+    public function isPiiExposed(): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_PATH_EXPOSE_PII);
     }
 }

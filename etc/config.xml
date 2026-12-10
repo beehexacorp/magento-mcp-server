@@ -10,6 +10,9 @@
                 <!-- Off until an admin turns it on: a fresh install exposes nothing. -->
                 <enabled>0</enabled>
             </general>
+            <privacy>
+                <expose_pii>0</expose_pii>
+            </privacy>
         </beehexa_mcp>
     </default>
 </config>

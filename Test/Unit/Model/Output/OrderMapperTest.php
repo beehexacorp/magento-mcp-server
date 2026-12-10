@@ -6,11 +6,17 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Test\Unit\Model\Output;
 
+use Beehexa\McpServer\Model\Config;
 use Beehexa\McpServer\Model\Output\OrderMapper;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
+use Magento\Sales\Api\Data\OrderAddressInterface;
+use Magento\Sales\Api\Data\OrderExtensionInterface;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Api\Data\OrderItemInterface;
 use Magento\Sales\Api\Data\OrderPaymentInterface;
+use Magento\Sales\Api\Data\OrderStatusHistoryInterface;
+use Magento\Sales\Api\Data\ShippingAssignmentInterface;
+use Magento\Sales\Api\Data\ShippingInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -34,8 +40,10 @@ class OrderMapperTest extends TestCase
         $stores->method('getStore')->willReturn($store);
         $tz = $tc->createMock(TimezoneInterface::class);
         $tz->method('getConfigTimezone')->willReturn('Asia/Ho_Chi_Minh');
+        $config = $tc->createMock(Config::class);
+        $config->method('isPiiExposed')->willReturn($exposePii);
 
-        return new OrderMapper($stores, $tz);
+        return new OrderMapper($stores, $tz, $config);
     }
 
     /**
@@ -95,6 +103,31 @@ class OrderMapperTest extends TestCase
         $o->method('getRemoteIp')->willReturn('203.0.113.7');
         $o->method('getXForwardedFor')->willReturn('198.51.100.1');
         $o->method('getCustomerNote')->willReturn('leave at door');
+
+        $address = $tc->createMock(OrderAddressInterface::class);
+        $address->method('getFirstname')->willReturn('Jane');
+        $address->method('getLastname')->willReturn('Doe');
+        $address->method('getStreet')->willReturn(['1 Test Street']);
+        $address->method('getCity')->willReturn('Los Angeles');
+        $address->method('getRegion')->willReturn('California');
+        $address->method('getPostcode')->willReturn('90001');
+        $address->method('getCountryId')->willReturn('US');
+        $address->method('getTelephone')->willReturn('5550100');
+        $address->method('getEmail')->willReturn('jane@example.com');
+        $o->method('getBillingAddress')->willReturn($address);
+        $shipping = $tc->createMock(ShippingInterface::class);
+        $shipping->method('getAddress')->willReturn($address);
+        $assignment = $tc->createMock(ShippingAssignmentInterface::class);
+        $assignment->method('getShipping')->willReturn($shipping);
+        $ext = $tc->createMock(OrderExtensionInterface::class);
+        $ext->method('getShippingAssignments')->willReturn([$assignment]);
+        $o->method('getExtensionAttributes')->willReturn($ext);
+
+        $history = $tc->createMock(OrderStatusHistoryInterface::class);
+        $history->method('getCreatedAt')->willReturn('2026-12-09 17:31:00');
+        $history->method('getStatus')->willReturn('pending');
+        $history->method('getComment')->willReturn('Customer called about delivery');
+        $o->method('getStatusHistories')->willReturn([$history]);
 
         return $o;
     }

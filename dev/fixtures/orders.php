@@ -176,7 +176,12 @@ foreach ($plan as $key => [$storeCode, $sku, $status, $daysAgo, $localTime]) {
     $local = new DateTimeImmutable('today ' . $localTime, $tz);
     $local = $local->modify('-' . $daysAgo . ' days');
     $utc = $local->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
-    $db->update($orderTable, ['created_at' => $utc, 'updated_at' => $utc], ['entity_id = ?' => $entityId]);
+    // Documentation-range IPs (RFC 5737) so PII tests can prove they never leak.
+    $db->update(
+        $orderTable,
+        ['created_at' => $utc, 'updated_at' => $utc, 'remote_ip' => '203.0.113.7', 'x_forwarded_for' => '198.51.100.1'],
+        ['entity_id = ?' => $entityId]
+    );
     $db->update($gridTable, ['created_at' => $utc, 'updated_at' => $utc], ['entity_id = ?' => $entityId]);
 
     $row = $db->fetchRow("SELECT entity_id, increment_id, store_id, status, created_at FROM $orderTable WHERE entity_id = ?", [$entityId]);
