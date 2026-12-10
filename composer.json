@@ -1,0 +1,43 @@
+{
+    "name": "beehexacorp/module-mcp-server",
+    "description": "Magento 2 module that exposes a read-only remote MCP (Model Context Protocol) server so AI agents can query orders, products and inventory.",
+    "type": "magento2-module",
+    "keywords": [
+        "magento2-module",
+        "magento2",
+        "magento",
+        "mcp",
+        "model-context-protocol",
+        "ai-agent",
+        "beehexa",
+        "hexasync"
+    ],
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "Beehexa",
+            "email": "support@beehexa.com",
+            "homepage": "https://www.beehexa.com/",
+            "role": "Magento 2 plugin contributor"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "magento/framework": ">=102",
+        "beehexacorp/magento-base": "^2.4",
+        "mcp/sdk": "0.10.*"
+    },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": true
+        }
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Beehexa\\McpServer\\": ""
+        }
+    }
+}
