@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:App/etc/routes.xsd">
+    <router id="standard">
+        <!-- Fixed frontName (not configurable in MVP). /beehexa-mcp resolves to Controller/Index/Index. -->
+        <route id="beehexa_mcp" frontName="beehexa-mcp">
+            <module name="Beehexa_McpServer"/>
+        </route>
+    </router>
+</config>
