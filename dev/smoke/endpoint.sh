@@ -32,7 +32,8 @@ req POST 'not-json'; check "POST non-JSON -> 400 parse error" 400 "$STATUS" '"co
 big=$(head -c 300000 /dev/zero | tr '\0' 'a')
 req POST "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{\"x\":\"$big\"}}"
 check "POST oversized -> 400" 400 "$STATUS" '"code":-32600' "$BODY"
+# Handshake-era JSON-RPC ping: must reach the MCP transport, not Magento's 404/403/CSRF page.
 req POST '{"jsonrpc":"2.0","id":1,"method":"ping"}'
-check "POST JSON-RPC reaches controller (not 404/403/CSRF)" 200 "$STATUS"
+check "POST JSON-RPC reaches MCP transport (not 404/403/CSRF)" 200 "$STATUS" '"jsonrpc":"2.0"' "$BODY"
 
 exit $fail

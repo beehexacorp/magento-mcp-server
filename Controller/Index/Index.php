@@ -8,6 +8,8 @@ namespace Beehexa\McpServer\Controller\Index;
 
 use Beehexa\McpServer\Model\Http\InvalidBodyException;
 use Beehexa\McpServer\Model\Http\JsonRpcBodyParser;
+use Beehexa\McpServer\Model\Http\Psr7Bridge;
+use Beehexa\McpServer\Model\Mcp\ServerFactory;
 use Magento\Framework\App\Action\HttpDeleteActionInterface;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\App\Action\HttpPostActionInterface;
@@ -20,6 +22,7 @@ use Magento\Framework\Controller\Result\JsonFactory;
 use Magento\Framework\Controller\Result\Raw;
 use Magento\Framework\Controller\Result\RawFactory;
 use Magento\Framework\Controller\ResultInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * MCP endpoint: POST /beehexa-mcp.
@@ -34,7 +37,10 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         private readonly HttpRequest $request,
         private readonly JsonFactory $jsonFactory,
         private readonly RawFactory $rawFactory,
-        private readonly JsonRpcBodyParser $bodyParser
+        private readonly JsonRpcBodyParser $bodyParser,
+        private readonly Psr7Bridge $psr7Bridge,
+        private readonly ServerFactory $serverFactory,
+        private readonly LoggerInterface $logger
     ) {
     }
 
@@ -44,17 +50,23 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
             return $this->methodNotAllowed();
         }
 
+        $body = (string)$this->request->getContent();
         try {
-            $this->bodyParser->parse(
-                (string)$this->request->getContent(),
-                $this->request->getHeader('Content-Length') ?: null
-            );
+            $this->bodyParser->parse($body, $this->request->getHeader('Content-Length') ?: null);
         } catch (InvalidBodyException $e) {
             return $this->jsonRpcError(400, $e->getJsonRpcCode(), $e->getMessage());
         }
 
-        // Stub until the mcp/sdk transport is wired in (Task 3).
-        return $this->noCache($this->rawFactory->create()->setHttpResponseCode(200)->setContents(''));
+        try {
+            $response = $this->serverFactory->handle($this->psr7Bridge->toPsrRequest($this->request, $body));
+        } catch (\Throwable $e) {
+            // Never leak a stack trace to the agent; details go to the Magento log.
+            $this->logger->error('Beehexa_McpServer: unhandled error serving MCP request', ['exception' => $e]);
+
+            return $this->jsonRpcError(500, -32603, 'Internal error');
+        }
+
+        return $this->noCache($this->psr7Bridge->toResult($response));
     }
 
     /**
