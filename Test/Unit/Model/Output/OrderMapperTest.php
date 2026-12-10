@@ -129,6 +129,15 @@ class OrderMapperTest extends TestCase
         $this->assertSame('default', $out['store_code']);
     }
 
+    public function testSummaryIsASmallerAllowlist(): void
+    {
+        $out = self::mapper()->toSummary(self::order());
+
+        $this->assertSame(OrderMapper::SUMMARY_FIELDS, array_keys($out));
+        $this->assertSame([], array_diff(OrderMapper::SUMMARY_FIELDS, OrderMapper::FIELDS), 'summary ⊂ full allowlist');
+        $this->assertStringNotContainsString('jane', strtolower((string)json_encode($out)));
+    }
+
     public function testOnlyParentItemsAndPaymentMethodCode(): void
     {
         $out = self::mapper()->toArray(self::order());

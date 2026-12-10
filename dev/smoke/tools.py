@@ -130,4 +130,66 @@ if "get_order" in names:
     res, sc = result("get_order", {})
     check("get_order without identifier -> isError", res and res.get("isError") is True, res)
 
+# --- list_orders --------------------------------------------------------------------------------
+if "list_orders" in names:
+    import datetime
+    import zoneinfo
+    man = json.load(open(MANIFEST))
+    fx, tz = man["orders"], zoneinfo.ZoneInfo(man["timezone"])
+    today = datetime.datetime.now(tz).date()
+    day = lambda n: (today - datetime.timedelta(days=n)).isoformat()
+    fixture_ids = {v["entity_id"]: k for k, v in fx.items()}
+
+    def listed(args):
+        res, sc = result("list_orders", dict(args, page_size=100))
+        if not sc:
+            return None, res
+        got = {fixture_ids[o["entity_id"]] for o in sc["orders"] if o["entity_id"] in fixture_ids}
+        in_window = all(sc["date_from"] <= o["created_at_local"][:10] <= sc["date_to"] for o in sc["orders"])
+        return sc, (got, in_window)
+
+    cases = [
+        ("no dates -> last 7 days", {}, {"today_0030", "yesterday_2330", "second_dup"}),
+        ("today only: 00:30 local in, yesterday 23:30 local out", {"date_from": day(0), "date_to": day(0)}, {"today_0030"}),
+        ("yesterday only: 23:30 local in", {"date_from": day(1), "date_to": day(1)}, {"yesterday_2330"}),
+        ("status=pending, last 7 days", {"status": "pending"}, {"today_0030", "second_dup"}),
+        ("store=mcp_second", {"store": "mcp_second"}, {"second_dup"}),
+        ("90-day window 120..31 days ago", {"date_from": day(120), "date_to": day(31)}, {"days40", "days120"}),
+        ("status=complete, 30 days", {"status": "complete", "date_from": day(29), "date_to": day(0)}, {"days10"}),
+    ]
+    for name, args, expected in cases:
+        sc, info = listed(args)
+        ok = sc is not None and info[0] == expected and info[1]
+        if ok and "status" in args:
+            ok = all(o["status"] == args["status"] for o in sc["orders"])
+        if ok and "store" in args:
+            ok = all(o["store_code"] == args["store"] for o in sc["orders"])
+        check(f"list_orders {name}", ok, info if sc else info)
+
+    sc, _ = listed({})
+    check("list_orders echoes timezone and 7-day window",
+          sc and sc["timezone"] == man["timezone"] and sc["days"] == 7 and sc["date_to"] == day(0), sc and {k: sc[k] for k in ("timezone", "date_from", "date_to", "days")})
+    total = sc["total_count"]
+    res, p2 = result("list_orders", {"page": 2, "page_size": 1})
+    check("list_orders pagination page 2 size 1 -> 1 row, same total",
+          p2 and len(p2["orders"]) == 1 and p2["total_count"] == total, p2)
+    res, past = result("list_orders", {"page": 999, "page_size": 100})
+    check("list_orders page past the end -> empty, no repeated rows", past and past["orders"] == [], past and len(past["orders"]))
+    res, sc2 = result("list_orders", {"date_from": day(90), "date_to": day(0)})
+    check("list_orders 91-day range -> isError naming the 90-day limit",
+          res and res.get("isError") is True and "90 days" in res["content"][0]["text"], res)
+    res, err = result("list_orders", {"page_size": 101})
+    check("list_orders page_size 101 -> invalid-params error naming 100", res is None and "100" in err["message"], err)
+    res, sc3 = result("list_orders", {"date_from": "last week"})
+    # Rejected either by the input schema ("format": "date", JSON-RPC -32602) or by the tool (isError).
+    check("list_orders bad date -> clear error",
+          (res is None and sc3["code"] == -32602 and "date" in sc3["message"]) or (res and res.get("isError") is True), sc3 or res)
+    res, sc3 = result("list_orders", {"date_from": "2026-02-30"})
+    check("list_orders impossible date 2026-02-30 -> clear error",
+          (res is None and sc3["code"] == -32602) or (res and res.get("isError") is True), sc3 or res)
+    blob = json.dumps(listed({})[0])
+    check("list_orders output has no PII", not [p for p in PII_STRINGS if p in blob], [p for p in PII_STRINGS if p in blob])
+    keys = set().union(*(o.keys() for o in listed({})[0]["orders"]))
+    check("list_orders rows are the summary allowlist", "items" not in keys and "customer_email" not in keys, keys)
+
 sys.exit(1 if failures else 0)

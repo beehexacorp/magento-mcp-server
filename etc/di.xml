@@ -20,6 +20,7 @@
                 <item name="get_inventory" xsi:type="object">Beehexa\McpServer\Model\Tool\GetInventory</item>
                 <item name="find_product" xsi:type="object">Beehexa\McpServer\Model\Tool\FindProduct</item>
                 <item name="get_order" xsi:type="object">Beehexa\McpServer\Model\Tool\GetOrder</item>
+                <item name="list_orders" xsi:type="object">Beehexa\McpServer\Model\Tool\ListOrders</item>
             </argument>
         </arguments>
     </type>

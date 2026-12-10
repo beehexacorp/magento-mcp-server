@@ -31,6 +31,13 @@ class OrderMapper
         'shipping_description', 'payment_method', 'items',
     ];
 
+    /** Compact allowlist for lists (subset of FIELDS, no line items). */
+    public const SUMMARY_FIELDS = [
+        'entity_id', 'increment_id', 'store_code', 'status', 'state', 'created_at', 'created_at_local',
+        'customer_is_guest', 'order_currency_code', 'grand_total', 'total_qty_ordered',
+        'shipping_description', 'payment_method',
+    ];
+
     public function __construct(
         private readonly StoreManagerInterface $storeManager,
         private readonly TimezoneInterface $timezone
@@ -81,6 +88,20 @@ class OrderMapper
             'payment_method' => $order->getPayment()?->getMethod(),
             'items' => $items,
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toSummary(OrderInterface $order): array
+    {
+        $full = $this->toArray($order);
+        $summary = [];
+        foreach (self::SUMMARY_FIELDS as $key) {
+            $summary[$key] = $full[$key];
+        }
+
+        return $summary;
     }
 
     /**
