@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Mcp;
 
+use Beehexa\McpServer\Model\Tool\ToolInterface;
 use GuzzleHttp\Psr7\HttpFactory;
 use Mcp\Schema\ToolAnnotations;
 use Mcp\Server\Server;
@@ -37,9 +38,13 @@ class ServerFactory
     /** Our own body cap runs first in the controller; this is the SDK's backstop. */
     private const MAX_BODY_BYTES = 262144;
 
+    /**
+     * @param array<string, ToolInterface> $tools injected via di.xml
+     */
     public function __construct(
         private readonly AllowedHostsProvider $allowedHosts,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly array $tools = []
     ) {
     }
 
@@ -80,14 +85,21 @@ class ServerFactory
 
     private function registerTools(Builder $builder): void
     {
-        // Temporary stub so tools/list is non-empty until the real tools land (Tasks 6–9).
-        $builder->addTool(
-            static fn (): string => 'pong',
-            'ping',
-            null,
-            'Health check. Returns "pong".',
-            new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
-            ['type' => 'object', 'properties' => new \stdClass()]
-        );
+        // Read-only by construction: every tool gets the same annotations, no write tool exists.
+        $annotations = new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false);
+
+        foreach ($this->tools as $tool) {
+            if (!$tool instanceof ToolInterface || !method_exists($tool, 'execute')) {
+                throw new \LogicException(sprintf('MCP tool %s must implement %s and execute().', get_debug_type($tool), ToolInterface::class));
+            }
+            $builder->addTool(
+                [$tool, 'execute'],
+                $tool->getName(),
+                $tool->getTitle(),
+                $tool->getDescription(),
+                $annotations,
+                $tool->getInputSchema()
+            );
+        }
     }
 }
