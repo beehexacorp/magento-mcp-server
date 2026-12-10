@@ -11,6 +11,9 @@ import urllib.request
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8090"
 TOKEN = os.environ["MCP_TOKEN"]
+# Written by dev/fixtures/orders.php (run it first; it re-dates orders relative to "now").
+MANIFEST = os.environ.get("FIXTURE_MANIFEST", "/srv/magento/magento2-mcp-dev/var/mcp-fixture-orders.json")
+PII_STRINGS = ["Fixture", "mcp-fixture.example.test", "Test Street", "5550100", "Los Angeles", "90001"]
 failures = 0
 
 
@@ -93,5 +96,38 @@ if "find_product" in names:
           sc and sc["items"] == [] and sc["total_count"] == 0 and not res.get("isError"), res)
     keys = set().union(*(i.keys() for i in result("find_product", {"query": "Hoodie", "by": "name"})[1]["items"]))
     check("find_product items are allowlisted", keys == {"id", "sku", "name", "type", "status", "visibility", "price"}, keys)
+
+# --- get_order ----------------------------------------------------------------------------------
+if "get_order" in names:
+    fx = json.load(open(MANIFEST))["orders"]
+    t = fx["today_0030"]
+    res, sc = result("get_order", {"entity_id": t["entity_id"]})
+    o = sc and sc["orders"][0]
+    check("get_order entity_id -> right order, status, store-local 00:30, item sku",
+          o and o["increment_id"] == t["increment_id"] and o["status"] == "pending"
+          and o["created_at_local"].startswith(t["created_at_local"].replace(" ", "T"))
+          and o["created_at"].startswith(t["created_at_utc"].replace(" ", "T"))
+          and o["items"][0]["sku"] == t["sku"], o)
+    blob = json.dumps(sc)
+    check("get_order output has no PII (names, e-mail, address, phone)",
+          not [p for p in PII_STRINGS if p in blob], [p for p in PII_STRINGS if p in blob])
+    res, sc = result("get_order", {"increment_id": t["increment_id"]})
+    check("get_order duplicate increment_id without store -> both orders, store codes, note",
+          sc and sc["count"] == 2 and sorted(x["store_code"] for x in sc["orders"]) == ["default", "mcp_second"]
+          and "store" in sc.get("note", ""), sc)
+    res, sc = result("get_order", {"increment_id": t["increment_id"], "store": "mcp_second"})
+    check("get_order duplicate increment_id + store=mcp_second -> that store's order only",
+          sc and sc["count"] == 1 and sc["orders"][0]["entity_id"] == fx["second_dup"]["entity_id"], sc)
+    d = fx["days10"]
+    res, sc = result("get_order", {"increment_id": d["increment_id"], "store": "default"})
+    o = sc and sc["orders"][0]
+    check("get_order complete order -> invoiced + shipped qty 1",
+          o and o["status"] == "complete" and o["items"][0]["qty_invoiced"] == 1 and o["items"][0]["qty_shipped"] == 1, o)
+    res, sc = result("get_order", {"increment_id": "NO-SUCH-ORDER"})
+    check("get_order unknown increment_id -> isError", res and res.get("isError") is True, res)
+    res, sc = result("get_order", {"entity_id": 999999})
+    check("get_order unknown entity_id -> isError", res and res.get("isError") is True, res)
+    res, sc = result("get_order", {})
+    check("get_order without identifier -> isError", res and res.get("isError") is True, res)
 
 sys.exit(1 if failures else 0)
