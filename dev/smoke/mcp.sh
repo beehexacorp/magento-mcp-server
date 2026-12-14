@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # MCP protocol smoke checks for /beehexa-mcp against a running store.
 # Usage: dev/smoke/mcp.sh [base_url] [bearer_token]
+#   MCP_ORIGIN: origin URL behind a CDN/tunnel for the reverse-proxy check (default: base_url).
 #   base_url default http://localhost:8090; bearer_token optional (needed once auth is on).
 set -u
 BASE="${1:-http://localhost:8090}"
@@ -33,11 +34,16 @@ post server/discover '{}'
 post tools/list '{}'
 [ "$STATUS" = 200 ] && grep -q '"tools"' <<<"$BODY" && pass "tools/list -> 200 with tools" || bad "tools/list"
 
-post tools/list '{}' -H 'Host: evil.example.com'
-[ "$STATUS" = 403 ] && pass "Host: evil.example.com -> 403" || bad "evil Host"
-
-post tools/list '{}' -H 'Host: internal-upstream' -H "X-Forwarded-Host: ${BASE#*://}"
+# Simulates a reverse proxy in front of Magento, so it must hit the origin directly ($MCP_ORIGIN):
+# a CDN such as Cloudflare refuses a rewritten Host header itself.
+STORE_HOST="${BASE#*://}"; STORE_HOST="${STORE_HOST%%/*}"
+SAVED_URL="$URL"; URL="${MCP_ORIGIN:-$BASE}/beehexa-mcp"
+post tools/list '{}' -H 'Host: internal-upstream' -H "X-Forwarded-Host: $STORE_HOST" -H "X-Forwarded-Proto: ${BASE%%://*}"
 [ "$STATUS" = 200 ] && pass "internal Host + X-Forwarded-Host=store host -> allowed" || bad "X-Forwarded-Host"
+post tools/list '{}' -H 'Host: evil.example.com' -H "X-Forwarded-Proto: ${BASE%%://*}"
+# Must be OUR 403 (DNS-rebinding middleware, text/plain), not a CDN page.
+[ "$STATUS" = 403 ] && grep -q 'Invalid Host header' <<<"$BODY" && pass "Host: evil.example.com -> 403 from the endpoint" || bad "evil Host"
+URL="$SAVED_URL"
 
 # Handshake era (pre-2026-07-28 clients, e.g. MCP Inspector 2.18): sessionless.
 classic() { # method params-json -> STATUS, BODY, HDRS

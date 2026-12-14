@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run the whole end-to-end checklist against the dev stack.
-# Usage: MCP_TOKEN=... dev/smoke/all.sh [base_url] [compose_dir]
+# Usage: MCP_TOKEN=... [MCP_ORIGIN=http://localhost:8090] dev/smoke/all.sh [base_url] [compose_dir]
+#   base_url may be the public tunnel URL; MCP_ORIGIN then points at the origin for the reverse-proxy check.
 # Prereqs: endpoint enabled, a token in $MCP_TOKEN, dev/fixtures/orders.php has run (re-dates orders).
 set -u
 BASE="${1:-http://localhost:8090}"; COMPOSE_DIR="${2:-/srv/magento/mcp-dev}"
@@ -12,7 +13,7 @@ run() { echo "=== $(basename "$1")"; "$@" || rc=1; }  # never echo args: they ma
 (cd "$COMPOSE_DIR" && docker compose exec -T php php dev-modules/magento-mcp-server/dev/fixtures/orders.php >/dev/null) \
     || { echo "fixture failed"; exit 1; }
 run "$DIR/endpoint.sh" "$BASE"
-run "$DIR/mcp.sh" "$BASE"
+MCP_ORIGIN="${MCP_ORIGIN:-$BASE}" run "$DIR/mcp.sh" "$BASE"
 run "$DIR/enable-flag.sh" "$BASE" "" "$COMPOSE_DIR"   # token via $MCP_TOKEN
 echo "=== tools.py"; EXPECT_TOOLS=find_product,get_inventory,get_order,list_orders python3 -I "$DIR/tools.py" "$BASE" || rc=1
 run "$DIR/pii.sh" "$BASE" "$COMPOSE_DIR"
