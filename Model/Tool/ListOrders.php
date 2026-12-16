@@ -8,13 +8,13 @@ namespace Beehexa\McpServer\Model\Tool;
 
 use Beehexa\McpServer\Model\Input\DateRange;
 use Beehexa\McpServer\Model\Output\OrderMapper;
+use Beehexa\McpServer\Model\Scope\ScopeGuard;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\Api\SortOrderBuilder;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Store\Model\ScopeInterface;
-use Magento\Store\Model\StoreManagerInterface;
 use Mcp\Server\Exception\ToolCallException;
 
 /**
@@ -30,9 +30,9 @@ class ListOrders implements ToolInterface
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
         private readonly SortOrderBuilder $sortOrderBuilder,
         private readonly OrderMapper $orderMapper,
-        private readonly StoreManagerInterface $storeManager,
         private readonly TimezoneInterface $timezone,
-        private readonly DateRange $dateRange
+        private readonly DateRange $dateRange,
+        private readonly ScopeGuard $scopeGuard
     ) {
     }
 
@@ -84,8 +84,8 @@ class ListOrders implements ToolInterface
         int $page = 1,
         int $page_size = self::DEFAULT_PAGE_SIZE
     ): array {
-        $storeId = ($store === null || $store === '') ? null : $this->storeIdByCode($store);
-        $tzStoreId = $storeId ?? (int)$this->storeManager->getDefaultStoreView()?->getId();
+        $storeId = ($store === null || $store === '') ? null : $this->scopeGuard->storeIdByCode($store);
+        $tzStoreId = $storeId ?? $this->scopeGuard->defaultStoreId();
         $range = $this->dateRange->resolve(
             $date_from,
             $date_to,
@@ -103,6 +103,9 @@ class ListOrders implements ToolInterface
         }
         if ($storeId !== null) {
             $this->searchCriteriaBuilder->addFilter(OrderInterface::STORE_ID, $storeId);
+        } elseif (($scopeStores = $this->scopeGuard->storeIdsFilter()) !== null) {
+            // Restricted token: only its websites' store views (none at all = an impossible id).
+            $this->searchCriteriaBuilder->addFilter(OrderInterface::STORE_ID, $scopeStores ?: [-1], 'in');
         }
         $criteria = $this->searchCriteriaBuilder
             ->addSortOrder($this->sortOrderBuilder->setField(OrderInterface::CREATED_AT)->setDescendingDirection()->create())
@@ -127,18 +130,5 @@ class ListOrders implements ToolInterface
             'page_size' => $pageSize,
             'orders' => array_map([$this->orderMapper, 'toSummary'], $items),
         ];
-    }
-
-    private function storeIdByCode(string $code): int
-    {
-        $codes = [];
-        foreach ($this->storeManager->getStores() as $s) {
-            if ($s->getCode() === $code) {
-                return (int)$s->getId();
-            }
-            $codes[] = (string)$s->getCode();
-        }
-
-        throw new ToolCallException(sprintf('Unknown store view code "%s". Known: %s.', $code, implode(', ', $codes)));
     }
 }

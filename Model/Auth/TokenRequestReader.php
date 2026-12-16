@@ -32,6 +32,7 @@ class TokenRequestReader
             'name' => (string)$request->getParam('name', ''),
             'expiresInDays' => in_array((int)$expires, self::EXPIRY_CHOICES, true) ? (int)$expires : null,
             'allowedTools' => $this->options->tools((array)$request->getParam('tools', [])),
+            'allowedWebsites' => $this->options->websites((array)$request->getParam('websites', [])),
         ];
     }
 }

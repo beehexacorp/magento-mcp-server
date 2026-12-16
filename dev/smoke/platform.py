@@ -5,6 +5,7 @@ rate limit, audit log. Creates its own tokens through bin/magento and revokes th
 Usage: python3 -I dev/smoke/platform.py [base_url] [compose_dir]
 Needs: endpoint enabled; dev/fixtures/orders.php has run.
 """
+import datetime
 import json
 import os
 import re
@@ -16,6 +17,7 @@ import urllib.request
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8090"
 COMPOSE_DIR = sys.argv[2] if len(sys.argv) > 2 else "/srv/magento/mcp-dev"
 MODULE = "dev-modules/magento-mcp-server"
+VAR = os.environ.get("FIXTURE_VAR", "/srv/magento/magento2-mcp-dev/var")
 failures = 0
 created = []  # token ids to revoke at the end
 
@@ -134,7 +136,90 @@ def tools_section():
     check("re-enabled: all tools back", tool_names(u) == ALL_TOOLS, tool_names(u))
 
 
-SECTIONS = [tokens_section, tools_section]
+def sc_of(body):
+    """structuredContent of a successful tool call, or None."""
+    res = (body or {}).get("result") or {}
+    return None if res.get("isError") else res.get("structuredContent")
+
+
+def is_tool_error(body, text=None):
+    res = (body or {}).get("result") or {}
+    msg = json.dumps(res.get("content", ""))
+    return res.get("isError") is True and (text is None or text in msg)
+
+
+def scope_section():
+    web = json.load(open(os.path.join(VAR, "mcp-fixture-websites.json")))
+    orders = json.load(open(os.path.join(VAR, "mcp-fixture-orders.json")))["orders"]
+    base_order = orders["today_0030"]
+    b2b_order = web["order"]
+    day = datetime.date.fromisoformat(b2b_order["created_at_utc"][:10])
+    window = {"date_from": str(day - datetime.timedelta(days=1)), "date_to": str(day + datetime.timedelta(days=1))}
+
+    _, b2b = create_token("smoke b2b", "--websites=" + web["website"])
+    _, base = create_token("smoke base", "--websites=base")
+    _, every = create_token("smoke every website")
+
+    # orders
+    sc = sc_of(call_tool(b2b, "list_orders", window)[1])
+    check("b2b token: list_orders sees its website's order",
+          sc and [o["increment_id"] for o in sc["orders"]] == [b2b_order["increment_id"]], sc)
+    sc = sc_of(call_tool(base, "list_orders", window)[1])
+    check("base token: list_orders does not see the b2b order",
+          sc is not None and b2b_order["increment_id"] not in [o["increment_id"] for o in sc["orders"]], sc)
+    body = call_tool(b2b, "get_order", {"entity_id": base_order["entity_id"]})[1]
+    check("b2b token: base order by entity_id = not found", is_tool_error(body, "No order"), body)
+    body = call_tool(b2b, "get_order", {"increment_id": base_order["increment_id"]})[1]
+    check("b2b token: base order by increment_id = not found", is_tool_error(body, "No order"), body)
+    body = call_tool(base, "get_order", {"entity_id": b2b_order["entity_id"]})[1]
+    check("base token: b2b order = not found", is_tool_error(body, "No order"), body)
+    sc = sc_of(call_tool(every, "get_order", {"entity_id": b2b_order["entity_id"]})[1])
+    check("unrestricted token: b2b order found", sc and sc["orders"][0]["increment_id"] == b2b_order["increment_id"], sc)
+    body = call_tool(b2b, "list_orders", {"store": "default"})[1]
+    check("b2b token: out-of-scope store code = unknown, known list scoped",
+          is_tool_error(body, 'Unknown store view code \\"default\\". Known: ' + web["store"] + "."), body)
+
+    # products
+    sc = sc_of(call_tool(b2b, "find_product", {"query": "24-MB01"})[1])
+    check("b2b token: base product not found", sc and sc["total_count"] == 0, sc)
+    sc = sc_of(call_tool(b2b, "find_product", {"query": "MCP B2B", "by": "name"})[1])
+    check("b2b token: its product found by name", sc and [i["sku"] for i in sc["items"]] == [web["sku"]], sc)
+    sc = sc_of(call_tool(base, "find_product", {"query": web["sku"]})[1])
+    check("base token: b2b-only product not found", sc and sc["total_count"] == 0, sc)
+
+    # inventory
+    body = call_tool(b2b, "get_inventory", {"sku": "24-MB01"})[1]
+    check("b2b token: get_inventory of a base product = not found", is_tool_error(body, "No product"), body)
+    sc = sc_of(call_tool(b2b, "get_inventory", {"sku": web["sku"]})[1])
+    check("b2b token: only its stock and its source",
+          sc and [s["stock_id"] for s in sc["stocks"]] == [web["stock_id"]] and sc["qty"] == 2
+          and [s["source_code"] for s in sc["sources"]] == [web["source"]], sc)
+    sc = sc_of(call_tool(every, "get_inventory", {"sku": web["sku"]})[1])
+    check("unrestricted token: sees every source of the product",
+          sc and web["source"] in [s["source_code"] for s in sc["sources"]] and len(sc["stocks"]) >= 2, sc)
+    sc = sc_of(call_tool(base, "get_inventory", {"sku": "24-MB01"})[1])
+    check("base token: 24-MB01 has one stock, qty 100", sc and len(sc["stocks"]) == 1 and sc["qty"] == 100, sc)
+    body = call_tool(base, "get_inventory", {"sku": web["sku"]})[1]
+    check("base token: b2b-only product = not found", is_tool_error(body, "No product"), body)
+
+    sc = sc_of(call_tool(b2b, "list_low_stock", {})[1])
+    check("b2b token: list_low_stock = its product on its stock (salable 2)",
+          sc and [(i["sku"], i["stock_id"], i["salable_qty"]) for i in sc["items"]] == [(web["sku"], web["stock_id"], 2)], sc)
+    sc = sc_of(call_tool(base, "list_low_stock", {"limit": 100})[1])
+    check("base token: list_low_stock never shows the b2b product",
+          sc and web["sku"] not in [i["sku"] for i in sc["items"]] and all(i["websites"] == ["base"] for i in sc["items"]), sc)
+    body = call_tool(b2b, "list_low_stock", {"website": "base"})[1]
+    check("b2b token: out-of-scope website = unknown, known list scoped",
+          is_tool_error(body, 'Unknown website code \\"base\\". Known: ' + web["website"] + "."), body)
+
+    try:
+        magento("beehexa:mcp:token:create", "smoke bad site", "--websites=nope")
+        check("unknown website code refused by token:create", False, "accepted")
+    except RuntimeError as e:
+        check("unknown website code refused by token:create", "Unknown website" in str(e), str(e)[-200:])
+
+
+SECTIONS = [tokens_section, tools_section, scope_section]
 
 try:
     for section in SECTIONS:

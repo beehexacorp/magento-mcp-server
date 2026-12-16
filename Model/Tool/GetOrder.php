@@ -7,11 +7,11 @@ declare(strict_types=1);
 namespace Beehexa\McpServer\Model\Tool;
 
 use Beehexa\McpServer\Model\Output\OrderMapper;
+use Beehexa\McpServer\Model\Scope\ScopeGuard;
 use Magento\Framework\Api\SearchCriteriaBuilder;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Api\OrderRepositoryInterface;
-use Magento\Store\Model\StoreManagerInterface;
 use Mcp\Server\Exception\ToolCallException;
 
 /**
@@ -29,7 +29,7 @@ class GetOrder implements ToolInterface
         private readonly OrderRepositoryInterface $orderRepository,
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
         private readonly OrderMapper $orderMapper,
-        private readonly StoreManagerInterface $storeManager
+        private readonly ScopeGuard $scopeGuard
     ) {
     }
 
@@ -74,7 +74,7 @@ class GetOrder implements ToolInterface
         if (($increment_id === null || $increment_id === '') === ($entity_id === null)) {
             throw new ToolCallException('Provide exactly one of "increment_id" or "entity_id".');
         }
-        $storeId = ($store === null || $store === '') ? null : $this->storeIdByCode($store);
+        $storeId = ($store === null || $store === '') ? null : $this->scopeGuard->storeIdByCode($store);
 
         $orders = $entity_id !== null
             ? [$this->byEntityId($entity_id, $storeId)]
@@ -98,6 +98,10 @@ class GetOrder implements ToolInterface
         } catch (NoSuchEntityException) {
             throw new ToolCallException(sprintf('No order with entity_id %d.', $entityId));
         }
+        if (!$this->scopeGuard->isStoreAllowed((int)$order->getStoreId())) {
+            // Out of the token's websites: indistinguishable from a missing order.
+            throw new ToolCallException(sprintf('No order with entity_id %d.', $entityId));
+        }
         if ($storeId !== null && (int)$order->getStoreId() !== $storeId) {
             throw new ToolCallException(sprintf('No order with entity_id %d in that store view.', $entityId));
         }
@@ -113,6 +117,8 @@ class GetOrder implements ToolInterface
         $this->searchCriteriaBuilder->addFilter(OrderInterface::INCREMENT_ID, $incrementId);
         if ($storeId !== null) {
             $this->searchCriteriaBuilder->addFilter(OrderInterface::STORE_ID, $storeId);
+        } elseif (($scopeStores = $this->scopeGuard->storeIdsFilter()) !== null) {
+            $this->searchCriteriaBuilder->addFilter(OrderInterface::STORE_ID, $scopeStores ?: [-1], 'in');
         }
         $criteria = $this->searchCriteriaBuilder->setPageSize(self::MAX_MATCHES)->create();
         $orders = array_values($this->orderRepository->getList($criteria)->getItems());
@@ -126,18 +132,5 @@ class GetOrder implements ToolInterface
         }
 
         return $orders;
-    }
-
-    private function storeIdByCode(string $code): int
-    {
-        $codes = [];
-        foreach ($this->storeManager->getStores() as $store) {
-            if ($store->getCode() === $code) {
-                return (int)$store->getId();
-            }
-            $codes[] = (string)$store->getCode();
-        }
-
-        throw new ToolCallException(sprintf('Unknown store view code "%s". Known: %s.', $code, implode(', ', $codes)));
     }
 }

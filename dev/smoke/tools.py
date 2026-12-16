@@ -54,8 +54,11 @@ if EXPECTED_TOOLS:
 # --- get_inventory ------------------------------------------------------------------------------
 if "get_inventory" in names:
     res, sc = result("get_inventory", {"sku": "24-MB01"})
-    check("get_inventory 24-MB01: qty 100, in stock, MSI default source 100",
-          sc and sc["qty"] == 100 and sc["is_in_stock"] is True and sc["msi"] is True
+    base = [st for st in (sc or {}).get("stocks", []) if "base" in st["websites"]]
+    check("get_inventory 24-MB01: base stock salable 100, in stock, MSI default source 100; "
+          "qty only when there is a single stock",
+          sc and base and base[0]["salable_qty"] == 100 and sc["is_in_stock"] is True and sc["msi"] is True
+          and sc["qty"] == (100 if len(sc["stocks"]) == 1 else None)
           and sc["sources"] == [{"source_code": "default", "quantity": 100, "in_stock": True}], sc)
     res, sc = result("get_inventory", {"sku": "MH01-XS-Black", "website": "base"})
     check("get_inventory MH01-XS-Black website=base: salable 100 on Default Stock",
@@ -73,6 +76,10 @@ if "get_inventory" in names:
 
 # --- find_product -------------------------------------------------------------------------------
 if "find_product" in names:
+    # dev/fixtures/stock.php leaves 24-WB02 at qty 0 (out of stock); a merchant lookup must still find it.
+    res, sc = result("find_product", {"query": "24-WB0", "by": "sku"})
+    check("find_product includes out-of-stock products (24-WB02)",
+          sc and "24-WB02" in [i["sku"] for i in sc["items"]], sc and [i["sku"] for i in sc["items"]])
     res, sc = result("find_product", {"query": "24-MB01"})
     check("find_product auto exact SKU 24-MB01 -> 1 item, price 34",
           sc and sc["matched_by"] == "sku_exact" and sc["total_count"] == 1
@@ -197,21 +204,26 @@ if "list_low_stock" in names:
     STOCK = os.environ.get("FIXTURE_STOCK", "/srv/magento/magento2-mcp-dev/var/mcp-fixture-stock.json")
     st = json.load(open(STOCK))
     expected = [(e["sku"], e["salable_qty"]) for e in st["expected_lowest_10"]]
-    res, sc = result("list_low_stock", {})
+    # The stock fixture's known answers are for the base website (Default Stock); other websites'
+    # stocks (dev/fixtures/websites.php) are checked by platform.py.
+    res, sc = result("list_low_stock", {"website": "base"})
     got = sc and [(i["sku"], i["salable_qty"]) for i in sc["items"]]
-    check("list_low_stock default -> the fixture's 10 lowest salable qty, in order (reservation counted)",
+    check("list_low_stock base -> the fixture's 10 lowest salable qty, in order (reservation counted)",
           sc and sc["msi"] is True and got == expected, got)
     skus = {i["sku"] for i in sc["items"]} if sc else set()
     check("list_low_stock excludes disabled, unmanaged, composite and the 11th",
           sc and not skus & {st["disabled"], st["unmanaged"], st["eleventh"], "24-WG080", "24-WG085_Group", "MH01"}, skus)
-    res, sc = result("list_low_stock", {"limit": 50, "max_qty": 2})
-    check("list_low_stock max_qty=2 -> exactly the items at or below 2",
+    res, sc = result("list_low_stock", {"limit": 50, "max_qty": 2, "website": "base"})
+    check("list_low_stock base max_qty=2 -> exactly the items at or below 2",
           sc and [(i["sku"], i["salable_qty"]) for i in sc["items"]] == expected[:3], sc and sc["items"])
     res, sc = result("list_low_stock", {"limit": 3, "website": "base"})
     check("list_low_stock limit=3 website=base -> 3 items on Default Stock",
           sc and len(sc["items"]) == 3 and all(i["websites"] == ["base"] for i in sc["items"]), sc)
     res, err = result("list_low_stock", {"limit": 101})
     check("list_low_stock limit 101 -> invalid-params error naming 100", res is None and "100" in err["message"], err)
+    res, sc = result("list_low_stock", {})
+    check("list_low_stock all websites -> every stock's products, still sorted",
+          sc and [i["salable_qty"] for i in sc["items"]] == sorted(i["salable_qty"] for i in sc["items"]), sc)
     res, sc = result("list_low_stock", {"website": "nope"})
     check("list_low_stock unknown website -> isError", res and res.get("isError") is True, res)
 

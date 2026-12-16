@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Tool;
 
+use Beehexa\McpServer\Model\Scope\ScopeGuard;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\CatalogInventory\Api\StockRegistryInterface;
 use Magento\Framework\Exception\LocalizedException;
@@ -14,11 +15,11 @@ use Magento\Framework\Module\Manager as ModuleManager;
 use Magento\Framework\ObjectManagerInterface;
 use Magento\InventoryApi\Api\Data\SourceItemInterface;
 use Magento\InventoryApi\Api\GetSourceItemsBySkuInterface;
+use Magento\InventoryApi\Api\GetSourcesAssignedToStockOrderedByPriorityInterface;
 use Magento\InventorySalesApi\Api\Data\SalesChannelInterface;
 use Magento\InventorySalesApi\Api\GetProductSalableQtyInterface;
 use Magento\InventorySalesApi\Api\IsProductSalableInterface;
 use Magento\InventorySalesApi\Api\StockResolverInterface;
-use Magento\Store\Model\StoreManagerInterface;
 use Mcp\Server\Exception\ToolCallException;
 
 /**
@@ -42,7 +43,7 @@ class GetInventory implements ToolInterface
         private readonly StockRegistryInterface $stockRegistry,
         private readonly ModuleManager $moduleManager,
         private readonly ObjectManagerInterface $objectManager,
-        private readonly StoreManagerInterface $storeManager
+        private readonly ScopeGuard $scopeGuard
     ) {
     }
 
@@ -90,6 +91,9 @@ class GetInventory implements ToolInterface
         try {
             $product = $this->productRepository->get($sku);
         } catch (NoSuchEntityException) {
+            throw new ToolCallException(sprintf('No product with SKU "%s".', $sku));
+        }
+        if (!$this->scopeGuard->isProductInScope($product)) {
             throw new ToolCallException(sprintf('No product with SKU "%s".', $sku));
         }
 
@@ -143,7 +147,8 @@ class GetInventory implements ToolInterface
     private function msiStock(string $sku, ?string $websiteCode): array
     {
         $stocks = [];
-        foreach ($this->stocksByWebsite($websiteCode) as $stockId => $info) {
+        $stocksInScope = $this->stocksByWebsite($websiteCode);
+        foreach ($stocksInScope as $stockId => $info) {
             $stocks[] = [
                 'stock_id' => $stockId,
                 'stock_name' => $info['name'],
@@ -155,11 +160,20 @@ class GetInventory implements ToolInterface
 
         /** @var GetSourceItemsBySkuInterface $getSourceItems */
         $getSourceItems = $this->objectManager->get(GetSourceItemsBySkuInterface::class);
+        $sourceItems = array_values($getSourceItems->execute($sku));
+        if ($this->scopeGuard->isRestricted()) {
+            // Only the sources feeding the token's stocks: other brands' warehouses stay hidden.
+            $codes = $this->sourceCodesOfStocks(array_keys($stocksInScope));
+            $sourceItems = array_values(array_filter(
+                $sourceItems,
+                static fn (SourceItemInterface $item): bool => isset($codes[(string)$item->getSourceCode()])
+            ));
+        }
         $sources = array_map(static fn (SourceItemInterface $item): array => [
             'source_code' => (string)$item->getSourceCode(),
             'quantity' => (float)$item->getQuantity(),
             'in_stock' => (int)$item->getStatus() === SourceItemInterface::STATUS_IN_STOCK,
-        ], array_values($getSourceItems->execute($sku)));
+        ], $sourceItems);
 
         $result = [
             'msi' => true,
@@ -182,13 +196,9 @@ class GetInventory implements ToolInterface
      */
     private function stocksByWebsite(?string $websiteCode): array
     {
-        $websites = array_values($this->storeManager->getWebsites());
-        $codes = array_map(static fn ($w): string => (string)$w->getCode(), $websites);
-
+        $codes = $this->scopeGuard->websiteCodes();
         if ($websiteCode !== null && $websiteCode !== '') {
-            if (!in_array($websiteCode, $codes, true)) {
-                throw new ToolCallException(sprintf('Unknown website code "%s". Known: %s.', $websiteCode, implode(', ', $codes)));
-            }
+            $this->scopeGuard->assertWebsiteCode($websiteCode);
             $codes = [$websiteCode];
         }
 
@@ -208,6 +218,24 @@ class GetInventory implements ToolInterface
         ksort($stocks);
 
         return $stocks;
+    }
+
+    /**
+     * @param list<int> $stockIds
+     * @return array<string, true> source code set
+     */
+    private function sourceCodesOfStocks(array $stockIds): array
+    {
+        /** @var GetSourcesAssignedToStockOrderedByPriorityInterface $getSources */
+        $getSources = $this->objectManager->get(GetSourcesAssignedToStockOrderedByPriorityInterface::class);
+        $codes = [];
+        foreach ($stockIds as $stockId) {
+            foreach ($getSources->execute($stockId) as $source) {
+                $codes[(string)$source->getSourceCode()] = true;
+            }
+        }
+
+        return $codes;
     }
 
     private function salableQty(string $sku, int $stockId): ?float

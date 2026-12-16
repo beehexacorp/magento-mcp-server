@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Tool;
 
+use Beehexa\McpServer\Model\Catalog\AnyStockStatusFilter;
+use Beehexa\McpServer\Model\Scope\ScopeGuard;
 use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
@@ -35,7 +37,8 @@ class FindProduct implements ToolInterface
     public function __construct(
         private readonly ProductRepositoryInterface $productRepository,
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
-        private readonly SortOrderBuilder $sortOrderBuilder
+        private readonly SortOrderBuilder $sortOrderBuilder,
+        private readonly ScopeGuard $scopeGuard
     ) {
     }
 
@@ -91,6 +94,10 @@ class FindProduct implements ToolInterface
         if ($by === 'auto') {
             try {
                 $product = $this->productRepository->get($query);
+                if (!$this->scopeGuard->isProductInScope($product)) {
+                    // Outside the token's websites: behave as if the SKU did not exist.
+                    throw new NoSuchEntityException();
+                }
 
                 return [
                     'matched_by' => 'sku_exact',
@@ -105,8 +112,15 @@ class FindProduct implements ToolInterface
         }
 
         $field = $by === 'sku' ? ProductInterface::SKU : ProductInterface::NAME;
-        $criteria = $this->searchCriteriaBuilder
+        $this->searchCriteriaBuilder
             ->addFilter($field, '%' . addcslashes($query, '%_\\') . '%', 'like')
+            // Out-of-stock products too (the storefront would hide them).
+            ->addFilter(AnyStockStatusFilter::FIELD, 1);
+        if ($this->scopeGuard->isRestricted()) {
+            // Website 0 has no products: a token whose websites no longer exist sees none.
+            $this->searchCriteriaBuilder->addFilter('website_id', implode(',', $this->scopeGuard->websiteIds() ?: [0]));
+        }
+        $criteria = $this->searchCriteriaBuilder
             ->addSortOrder($this->sortOrderBuilder->setField(ProductInterface::SKU)->setAscendingDirection()->create())
             ->setPageSize($pageSize)
             ->setCurrentPage($page)

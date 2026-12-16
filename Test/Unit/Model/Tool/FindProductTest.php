@@ -17,6 +17,9 @@ use Magento\Framework\Api\SortOrderBuilder;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Mcp\Server\Exception\ToolCallException;
 use PHPUnit\Framework\MockObject\MockObject;
+use Beehexa\McpServer\Model\Auth\RequestContext;
+use Beehexa\McpServer\Model\Scope\ScopeGuard;
+use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
 
 class FindProductTest extends TestCase
@@ -75,7 +78,12 @@ class FindProductTest extends TestCase
         $sortBuilder->method('setAscendingDirection')->willReturnSelf();
         $sortBuilder->method('create')->willReturn($sortOrder);
 
-        return new FindProduct($this->repository, $this->criteriaBuilder, $sortBuilder);
+        return new FindProduct(
+            $this->repository,
+            $this->criteriaBuilder,
+            $sortBuilder,
+            new ScopeGuard(new RequestContext(), $this->createMock(StoreManagerInterface::class))
+        );
     }
 
     private function product(string $sku, string $name): ProductInterface
@@ -109,7 +117,7 @@ class FindProductTest extends TestCase
 
         $r = $this->tool()->execute('Duffle');
 
-        $this->assertSame([['name', '%Duffle%', 'like']], $this->filters);
+        $this->assertSame([['name', '%Duffle%', 'like'], ['beehexa_mcp_any_stock', 1, 'eq']], $this->filters);
         $this->assertSame('name_contains', $r['matched_by']);
         $this->assertSame('Joust Duffle Bag', $r['items'][0]['name']);
     }
@@ -117,7 +125,7 @@ class FindProductTest extends TestCase
     public function testBySkuUsesSkuContains(): void
     {
         $this->tool()->execute('MB0', 'sku');
-        $this->assertSame([['sku', '%MB0%', 'like']], $this->filters);
+        $this->assertSame([['sku', '%MB0%', 'like'], ['beehexa_mcp_any_stock', 1, 'eq']], $this->filters);
     }
 
     public function testPageSizeIsCappedAt100AndPageAtLeast1(): void

@@ -8,6 +8,7 @@ namespace Beehexa\McpServer\Block\Adminhtml\Config;
 
 use Beehexa\McpServer\Model\Auth\IssuedTokenHolder;
 use Beehexa\McpServer\Model\Auth\Token;
+use Beehexa\McpServer\Model\Auth\TokenOptions;
 use Beehexa\McpServer\Model\Auth\TokenRepository;
 use Beehexa\McpServer\Model\Auth\TokenRequestReader;
 use Beehexa\McpServer\Model\Auth\TokenRestrictions;
@@ -34,6 +35,7 @@ class Endpoint extends Template
         private readonly IssuedTokenHolder $issuedTokenHolder,
         private readonly TokenRestrictions $restrictions,
         private readonly ToolsSource $toolsSource,
+        private readonly TokenOptions $tokenOptions,
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -79,6 +81,14 @@ class Endpoint extends Template
     public function getToolOptions(): array
     {
         return $this->toolsSource->toOptionArray();
+    }
+
+    /**
+     * @return array<string, string> website code => name
+     */
+    public function getWebsiteOptions(): array
+    {
+        return $this->tokenOptions->websiteOptions();
     }
 
     /** UTC datetime from the token table → admin locale and timezone. */

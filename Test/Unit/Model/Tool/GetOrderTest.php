@@ -18,6 +18,9 @@ use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Mcp\Server\Exception\ToolCallException;
 use PHPUnit\Framework\MockObject\MockObject;
+use Beehexa\McpServer\Model\Auth\RequestContext;
+use Beehexa\McpServer\Model\Scope\ScopeGuard;
+use Magento\Store\Api\Data\WebsiteInterface;
 use PHPUnit\Framework\TestCase;
 
 class GetOrderTest extends TestCase
@@ -74,10 +77,15 @@ class GetOrderTest extends TestCase
         $second = $this->createMock(StoreInterface::class);
         $second->method('getId')->willReturn(2);
         $second->method('getCode')->willReturn('mcp_second');
+        $default->method('getWebsiteId')->willReturn(1);
+        $second->method('getWebsiteId')->willReturn(1);
+        $website = $this->createMock(WebsiteInterface::class);
+        $website->method('getId')->willReturn(1);
         $stores = $this->createMock(StoreManagerInterface::class);
+        $stores->method('getWebsites')->willReturn([1 => $website]);
         $stores->method('getStores')->willReturn([1 => $default, 2 => $second]);
 
-        return new GetOrder($this->orders, $builder, $mapper, $stores);
+        return new GetOrder($this->orders, $builder, $mapper, new ScopeGuard(new RequestContext(), $stores));
     }
 
     public function testByEntityId(): void

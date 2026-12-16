@@ -11,7 +11,8 @@ rc=0
 run() { echo "=== $(basename "$1")"; "$@" || rc=1; }  # never echo args: they may hold the token
 
 (cd "$COMPOSE_DIR" && docker compose exec -T php php dev-modules/magento-mcp-server/dev/fixtures/orders.php >/dev/null \
-    && docker compose exec -T php php dev-modules/magento-mcp-server/dev/fixtures/stock.php >/dev/null) \
+    && docker compose exec -T php php dev-modules/magento-mcp-server/dev/fixtures/stock.php >/dev/null \
+    && docker compose exec -T php php dev-modules/magento-mcp-server/dev/fixtures/websites.php >/dev/null) \
     || { echo "fixture failed"; exit 1; }
 run "$DIR/endpoint.sh" "$BASE"
 MCP_ORIGIN="${MCP_ORIGIN:-$BASE}" run "$DIR/mcp.sh" "$BASE"

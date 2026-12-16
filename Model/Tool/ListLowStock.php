@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Tool;
 
+use Beehexa\McpServer\Model\Scope\ScopeGuard;
 use Magento\Catalog\Api\Data\ProductInterface;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\CatalogInventory\Api\StockConfigurationInterface;
@@ -22,7 +23,6 @@ use Magento\InventoryIndexer\Model\StockIndexTableNameResolverInterface;
 use Magento\InventorySalesApi\Api\Data\SalesChannelInterface;
 use Magento\InventorySalesApi\Api\GetProductSalableQtyInterface;
 use Magento\InventorySalesApi\Api\StockResolverInterface;
-use Magento\Store\Model\StoreManagerInterface;
 use Mcp\Server\Exception\ToolCallException;
 
 /**
@@ -53,7 +53,7 @@ class ListLowStock implements ToolInterface
         private readonly MetadataPool $metadataPool,
         private readonly ModuleManager $moduleManager,
         private readonly ObjectManagerInterface $objectManager,
-        private readonly StoreManagerInterface $storeManager
+        private readonly ScopeGuard $scopeGuard
     ) {
     }
 
@@ -134,7 +134,9 @@ class ListLowStock implements ToolInterface
             $reserved = 'COALESCE(r.reserved, 0)';
             $salableExpr = "CASE WHEN idx.is_salable = 0 THEN 0 ELSE idx.quantity + $reserved - {$this->minQtyExpr()} END";
 
-            $select = $this->baseSelect('idx', $indexTables->execute($stockId), 'sku')
+            // A stock index lists every SKU with a source item in the stock, also products that are not
+            // sold on any website the stock serves: rank only products assigned to those websites.
+            $select = $this->baseSelect('idx', $indexTables->execute($stockId), 'sku', $stock['website_ids'])
                 ->columns([
                     'quantity' => 'idx.quantity',
                     'is_salable' => 'idx.is_salable',
@@ -182,7 +184,12 @@ class ListLowStock implements ToolInterface
      */
     private function rankLegacy(int $limit, ?float $maxQty): array
     {
-        $select = $this->baseSelect('si_rank', $this->resource->getTableName('cataloginventory_stock_item'), null)
+        $select = $this->baseSelect(
+            'si_rank',
+            $this->resource->getTableName('cataloginventory_stock_item'),
+            null,
+            $this->scopeGuard->isRestricted() ? $this->scopeGuard->websiteIds() : null
+        )
             ->columns(['qty' => 'si.qty', 'is_in_stock' => 'si.is_in_stock'])
             ->order('si.qty ASC')->order('e.sku ASC')
             ->limit($limit);
@@ -204,8 +211,9 @@ class ListLowStock implements ToolInterface
      *
      * @param string|null $joinSkuColumn column of $table holding the SKU, or null when $table is the
      *                                   legacy stock item table itself (joined by product id)
+     * @param list<int>|null $websiteIds only products assigned to one of these websites; null = no filter
      */
-    private function baseSelect(string $alias, string $table, ?string $joinSkuColumn): Select
+    private function baseSelect(string $alias, string $table, ?string $joinSkuColumn, ?array $websiteIds): Select
     {
         $conn = $this->resource->getConnection();
         $linkField = $this->metadataPool->getMetadata(ProductInterface::class)->getLinkField();
@@ -228,6 +236,13 @@ class ListLowStock implements ToolInterface
                 ->where('si.website_id = 0');
         }
 
+        if ($websiteIds !== null) {
+            $select->where('EXISTS ?', $conn->select()
+                ->from(['pw' => $this->resource->getTableName('catalog_product_website')], [new Expression('1')])
+                ->where('pw.product_id = e.entity_id')
+                ->where('pw.website_id IN (?)', $websiteIds ?: [-1]));
+        }
+
         return $select
             ->joinLeft(['st' => $intTable], "st.$linkField = e.$linkField AND st.attribute_id = $statusId AND st.store_id = 0", [])
             ->joinLeft(['nm' => $varcharTable], "nm.$linkField = e.$linkField AND nm.attribute_id = $nameId AND nm.store_id = 0", ['name' => 'nm.value'])
@@ -244,15 +259,17 @@ class ListLowStock implements ToolInterface
     }
 
     /**
-     * @return array<int, array{name: string, websites: list<string>}> stock id => info
+     * @return array<int, array{name: string, websites: list<string>, website_ids: list<int>}> stock id => info
      */
     private function stocks(?string $websiteCode): array
     {
-        $codes = array_map(static fn ($w): string => (string)$w->getCode(), array_values($this->storeManager->getWebsites()));
+        $idsByCode = [];
+        foreach ($this->scopeGuard->websites() as $id => $website) {
+            $idsByCode[(string)$website->getCode()] = $id;
+        }
+        $codes = array_keys($idsByCode);
         if ($websiteCode !== null && $websiteCode !== '') {
-            if (!in_array($websiteCode, $codes, true)) {
-                throw new ToolCallException(sprintf('Unknown website code "%s". Known: %s.', $websiteCode, implode(', ', $codes)));
-            }
+            $this->scopeGuard->assertWebsiteCode($websiteCode);
             $codes = [$websiteCode];
         }
 
@@ -268,6 +285,7 @@ class ListLowStock implements ToolInterface
             $id = (int)$stock->getStockId();
             $stocks[$id]['name'] = (string)$stock->getName();
             $stocks[$id]['websites'][] = $code;
+            $stocks[$id]['website_ids'][] = $idsByCode[$code];
         }
         ksort($stocks);
 

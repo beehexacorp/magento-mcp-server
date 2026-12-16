@@ -27,4 +27,13 @@
             </argument>
         </arguments>
     </type>
+    <!-- find_product must also find out-of-stock products (see AnyStockStatusFilter). Additive: only
+         used when a search criteria carries the beehexa_mcp_any_stock filter. -->
+    <virtualType name="Magento\Catalog\Model\Api\SearchCriteria\CollectionProcessor\ProductFilterProcessor">
+        <arguments>
+            <argument name="customFilters" xsi:type="array">
+                <item name="beehexa_mcp_any_stock" xsi:type="object">Beehexa\McpServer\Model\Catalog\AnyStockStatusFilter</item>
+            </argument>
+        </arguments>
+    </virtualType>
 </config>

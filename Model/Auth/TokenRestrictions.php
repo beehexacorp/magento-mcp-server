@@ -20,6 +20,9 @@ class TokenRestrictions
         if ($token->allowedTools !== null) {
             $out[] = 'Tools: ' . ($token->allowedTools === [] ? 'none' : implode(', ', $token->allowedTools));
         }
+        if ($token->allowedWebsites !== null) {
+            $out[] = 'Websites: ' . ($token->allowedWebsites === [] ? 'none' : implode(', ', $token->allowedWebsites));
+        }
 
         return $out;
     }

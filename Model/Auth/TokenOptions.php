@@ -8,14 +8,17 @@ namespace Beehexa\McpServer\Model\Auth;
 
 use Beehexa\McpServer\Model\Tool\ToolPool;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Store\Model\StoreManagerInterface;
 
 /**
  * Validates token restrictions coming from the admin form or the CLI.
  */
 class TokenOptions
 {
-    public function __construct(private readonly ToolPool $toolPool)
-    {
+    public function __construct(
+        private readonly ToolPool $toolPool,
+        private readonly StoreManagerInterface $storeManager
+    ) {
     }
 
     /**
@@ -40,6 +43,43 @@ class TokenOptions
         }
 
         return $list;
+    }
+
+    /**
+     * @param list<string>|string|null $websites website codes, list or comma-separated; empty = no restriction
+     * @return list<string>|null null = every website
+     * @throws LocalizedException on an unknown website code
+     */
+    public function websites(array|string|null $websites): ?array
+    {
+        $list = $this->toList($websites);
+        if ($list === []) {
+            return null;
+        }
+        $known = array_keys($this->websiteOptions());
+        $unknown = array_diff($list, $known);
+        if ($unknown !== []) {
+            throw new LocalizedException(__(
+                'Unknown website code(s): %1. Known: %2.',
+                implode(', ', $unknown),
+                implode(', ', $known)
+            ));
+        }
+
+        return $list;
+    }
+
+    /**
+     * @return array<string, string> website code => name
+     */
+    public function websiteOptions(): array
+    {
+        $out = [];
+        foreach ($this->storeManager->getWebsites() as $website) {
+            $out[(string)$website->getCode()] = (string)$website->getName();
+        }
+
+        return $out;
     }
 
     /**
