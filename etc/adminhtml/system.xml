@@ -24,7 +24,7 @@
                 <field id="expose_pii" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0">
                     <label>Expose Customer Personal Data</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
-                    <comment><![CDATA[<strong>Off by default.</strong> When Yes, order tools also return customer name, e-mail, phone, billing/shipping addresses and order comments, and that data is sent to the AI agent's model provider. IP addresses and payment details are never returned.]]></comment>
+                    <comment><![CDATA[<strong>Off by default.</strong> When Yes, order tools also return, <em>to tokens allowed to see personal data</em>, customer name, e-mail, phone, billing/shipping addresses and order comments, and that data is sent to the AI agent's model provider. IP addresses and payment details are never returned.]]></comment>
                 </field>
             </group>
             <group id="tools" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">

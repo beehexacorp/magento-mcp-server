@@ -219,7 +219,26 @@ def scope_section():
         check("unknown website code refused by token:create", "Unknown website" in str(e), str(e)[-200:])
 
 
-SECTIONS = [tokens_section, tools_section, scope_section]
+def pii_section():
+    order = json.load(open(os.path.join(VAR, "mcp-fixture-orders.json")))["orders"]["today_0030"]
+    _, plain = create_token("smoke no pii")
+    _, pii = create_token("smoke pii", "--allow-pii")
+    magento("config:set", "beehexa_mcp/privacy/expose_pii", "1")
+    magento("cache:clean", "config")
+    try:
+        a = json.dumps(call_tool(plain, "get_order", {"entity_id": order["entity_id"]})[1])
+        b = json.dumps(call_tool(pii, "get_order", {"entity_id": order["entity_id"]})[1])
+        check("switch on + token without --allow-pii -> no personal data",
+              "mcp-fixture.example.test" not in a and "billing_address" not in a, a[:300])
+        check("switch on + token with --allow-pii -> personal data", "mcp-fixture.example.test" in b and "billing_address" in b, b[:300])
+    finally:
+        magento("config:set", "beehexa_mcp/privacy/expose_pii", "0")
+        magento("cache:clean", "config")
+    b = json.dumps(call_tool(pii, "get_order", {"entity_id": order["entity_id"]})[1])
+    check("switch off + token with --allow-pii -> no personal data", "mcp-fixture.example.test" not in b, b[:300])
+
+
+SECTIONS = [tokens_section, tools_section, scope_section, pii_section]
 
 try:
     for section in SECTIONS:

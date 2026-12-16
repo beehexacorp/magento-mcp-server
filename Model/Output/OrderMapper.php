@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Output;
 
-use Beehexa\McpServer\Model\Config;
+use Beehexa\McpServer\Model\Privacy\PiiPolicy;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Sales\Api\Data\OrderAddressInterface;
 use Magento\Sales\Api\Data\OrderInterface;
@@ -50,7 +50,7 @@ class OrderMapper
     public function __construct(
         private readonly StoreManagerInterface $storeManager,
         private readonly TimezoneInterface $timezone,
-        private readonly Config $config
+        private readonly PiiPolicy $piiPolicy
     ) {
     }
 
@@ -99,7 +99,7 @@ class OrderMapper
             'items' => $items,
         ];
 
-        if ($this->config->isPiiExposed()) {
+        if ($this->piiPolicy->isExposed()) {
             $billing = $order->getBillingAddress();
             $out['customer'] = [
                 'firstname' => $order->getCustomerFirstname(),

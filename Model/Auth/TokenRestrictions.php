@@ -12,7 +12,7 @@ namespace Beehexa\McpServer\Model\Auth;
 class TokenRestrictions
 {
     /**
-     * @return list<string> empty = no restriction
+     * @return list<string> empty = no restriction and no personal data
      */
     public function describe(Token $token): array
     {
@@ -22,6 +22,9 @@ class TokenRestrictions
         }
         if ($token->allowedWebsites !== null) {
             $out[] = 'Websites: ' . ($token->allowedWebsites === [] ? 'none' : implode(', ', $token->allowedWebsites));
+        }
+        if ($token->allowPii) {
+            $out[] = 'May see personal data';
         }
 
         return $out;

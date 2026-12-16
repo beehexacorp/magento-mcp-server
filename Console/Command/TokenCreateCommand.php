@@ -17,7 +17,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * bin/magento beehexa:mcp:token:create <name> [--expires-days=N] [--tools=a,b] [--websites=base,b2b]
+ * bin/magento beehexa:mcp:token:create <name> [--expires-days=N] [--tools=a,b] [--websites=base,b2b] [--allow-pii]
  *
  * Prints the raw token once.
  */
@@ -37,7 +37,8 @@ class TokenCreateCommand extends Command
             ->addArgument('name', InputArgument::REQUIRED, 'Label, e.g. "Claude Code - Jane"')
             ->addOption('expires-days', null, InputOption::VALUE_REQUIRED, 'Expire after N days (default: never)')
             ->addOption('tools', null, InputOption::VALUE_REQUIRED, 'Comma-separated tool names this token may use (default: all)')
-            ->addOption('websites', null, InputOption::VALUE_REQUIRED, 'Comma-separated website codes this token may read (default: all)');
+            ->addOption('websites', null, InputOption::VALUE_REQUIRED, 'Comma-separated website codes this token may read (default: all)')
+            ->addOption('allow-pii', null, InputOption::VALUE_NONE, 'May see customer personal data (only while "Expose Customer Personal Data" is on)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -72,6 +73,7 @@ class TokenCreateCommand extends Command
             'expiresInDays' => $expires === null ? null : (int)$expires,
             'allowedTools' => $this->options->tools($input->getOption('tools')),
             'allowedWebsites' => $this->options->websites($input->getOption('websites')),
+            'allowPii' => (bool)$input->getOption('allow-pii'),
         ];
     }
 }

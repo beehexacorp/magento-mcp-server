@@ -6,7 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Test\Unit\Model\Output;
 
-use Beehexa\McpServer\Model\Config;
+use Beehexa\McpServer\Model\Privacy\PiiPolicy;
 use Beehexa\McpServer\Model\Output\OrderMapper;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Sales\Api\Data\OrderAddressInterface;
@@ -40,10 +40,10 @@ class OrderMapperTest extends TestCase
         $stores->method('getStore')->willReturn($store);
         $tz = $tc->createMock(TimezoneInterface::class);
         $tz->method('getConfigTimezone')->willReturn('Asia/Ho_Chi_Minh');
-        $config = $tc->createMock(Config::class);
-        $config->method('isPiiExposed')->willReturn($exposePii);
+        $pii = $tc->createMock(PiiPolicy::class);
+        $pii->method('isExposed')->willReturn($exposePii);
 
-        return new OrderMapper($stores, $tz, $config);
+        return new OrderMapper($stores, $tz, $pii);
     }
 
     /**

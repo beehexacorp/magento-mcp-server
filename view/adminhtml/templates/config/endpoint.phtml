@@ -164,6 +164,18 @@ $primaryUrl = $block->getPrimaryEndpointUrl();
                     <div class="admin__field-note"><?= $escaper->escapeHtml(__('Leave all unchecked to allow every website. When limited, the token only sees orders, products, stocks and sources of these websites.')) ?></div>
                 </div>
             </div>
+            <div class="admin__field">
+                <span class="admin__field-label"><span><?= $escaper->escapeHtml(__('Personal Data')) ?></span></span>
+                <div class="admin__field-control">
+                    <div class="admin__field-option">
+                        <input type="checkbox" class="admin__control-checkbox" name="allow_pii" id="beehexa-mcp-allow-pii" value="1"/>
+                        <label class="admin__field-label" for="beehexa-mcp-allow-pii">
+                            <?= $escaper->escapeHtml(__('May see customer personal data')) ?>
+                        </label>
+                    </div>
+                    <div class="admin__field-note"><?= $escaper->escapeHtml(__('Only takes effect while "Expose Customer Personal Data" is Yes in configuration. Leave unchecked unless this agent needs names, e-mails, phones or addresses.')) ?></div>
+                </div>
+            </div>
             <!-- beehexa-mcp:token-options -->
             <div class="admin__field">
                 <div class="admin__field-control">
