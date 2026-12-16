@@ -13,6 +13,10 @@
             <privacy>
                 <expose_pii>0</expose_pii>
             </privacy>
+            <limits>
+                <requests_per_minute>60</requests_per_minute>
+                <failed_auth_per_minute>20</failed_auth_per_minute>
+            </limits>
         </beehexa_mcp>
     </default>
 </config>

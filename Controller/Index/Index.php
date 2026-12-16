@@ -14,6 +14,7 @@ use Beehexa\McpServer\Model\Config;
 use Beehexa\McpServer\Model\Http\InvalidBodyException;
 use Beehexa\McpServer\Model\Http\JsonRpcBodyParser;
 use Beehexa\McpServer\Model\Http\Psr7Bridge;
+use Beehexa\McpServer\Model\Http\RateLimiter;
 use Beehexa\McpServer\Model\Mcp\ServerFactory;
 use Magento\Framework\App\Action\HttpDeleteActionInterface;
 use Magento\Framework\App\Action\HttpGetActionInterface;
@@ -27,6 +28,7 @@ use Magento\Framework\Controller\Result\JsonFactory;
 use Magento\Framework\Controller\Result\Raw;
 use Magento\Framework\Controller\Result\RawFactory;
 use Magento\Framework\Controller\ResultInterface;
+use Magento\Framework\HTTP\PhpEnvironment\RemoteAddress;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -38,6 +40,9 @@ use Psr\Log\LoggerInterface;
  */
 class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDeleteActionInterface, CsrfAwareActionInterface
 {
+    /** JSON-RPC server-error range code for HTTP 429. */
+    public const RATE_LIMITED = -32029;
+
     public function __construct(
         private readonly HttpRequest $request,
         private readonly JsonFactory $jsonFactory,
@@ -49,7 +54,9 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         private readonly BearerValidator $bearerValidator,
         private readonly Config $config,
         private readonly RequestContext $requestContext,
-        private readonly TokenRepository $tokenRepository
+        private readonly TokenRepository $tokenRepository,
+        private readonly RateLimiter $rateLimiter,
+        private readonly RemoteAddress $remoteAddress
     ) {
     }
 
@@ -65,13 +72,24 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         }
 
         // Authenticate before reading or decoding the body.
+        // Valid tokens are never blocked by other clients' failures; wrong tokens are counted per IP.
         $token = $this->bearerValidator->authenticate($this->request);
         if ($token === null) {
+            $retryAfter = $this->limit('authfail:' . $this->clientIp(), $this->config->getFailedAuthPerMinute());
+            if ($retryAfter > 0) {
+                return $this->tooManyRequests($retryAfter);
+            }
+
             return $this->jsonRpcError(401, -32001, 'Unauthorized')
                 ->setHeader('WWW-Authenticate', 'Bearer realm="beehexa-mcp"', true);
         }
         $this->requestContext->setToken($token);
         $this->touch($token);
+
+        $retryAfter = $this->limit('token:' . $token->id, $token->rateLimit ?? $this->config->getRequestsPerMinute());
+        if ($retryAfter > 0) {
+            return $this->tooManyRequests($retryAfter);
+        }
 
         $body = (string)$this->request->getContent();
         try {
@@ -90,6 +108,32 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         }
 
         return $this->noCache($this->psr7Bridge->toResult($response));
+    }
+
+    /**
+     * @return int seconds to wait, 0 = go ahead
+     */
+    private function limit(string $bucket, int $perMinute): int
+    {
+        try {
+            return $this->rateLimiter->hit($bucket, $perMinute);
+        } catch (\Throwable $e) {
+            // A broken cache must not take the endpoint down: let the request through.
+            $this->logger->warning('Beehexa_McpServer: rate limiter unavailable', ['exception' => $e]);
+
+            return 0;
+        }
+    }
+
+    private function clientIp(): string
+    {
+        return (string)$this->remoteAddress->getRemoteAddress() ?: 'unknown';
+    }
+
+    private function tooManyRequests(int $retryAfter): Json
+    {
+        return $this->jsonRpcError(429, self::RATE_LIMITED, 'Rate limit exceeded; retry after ' . $retryAfter . ' s')
+            ->setHeader('Retry-After', (string)$retryAfter, true);
     }
 
     private function touch(Token $token): void

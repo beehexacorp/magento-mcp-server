@@ -83,6 +83,23 @@ class TokenOptions
     }
 
     /**
+     * @return int|null requests per minute; null = the global default
+     * @throws LocalizedException
+     */
+    public function rateLimit(?string $value): ?int
+    {
+        $value = trim((string)$value);
+        if ($value === '') {
+            return null;
+        }
+        if (!ctype_digit($value) || (int)$value < 1) {
+            throw new LocalizedException(__('Rate limit must be a whole number of requests per minute, at least 1.'));
+        }
+
+        return (int)$value;
+    }
+
+    /**
      * @param list<string>|string|null $value
      * @return list<string>
      */

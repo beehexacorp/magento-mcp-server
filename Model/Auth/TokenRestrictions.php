@@ -23,6 +23,9 @@ class TokenRestrictions
         if ($token->allowedWebsites !== null) {
             $out[] = 'Websites: ' . ($token->allowedWebsites === [] ? 'none' : implode(', ', $token->allowedWebsites));
         }
+        if ($token->rateLimit !== null) {
+            $out[] = sprintf('Limit: %d requests/min', $token->rateLimit);
+        }
         if ($token->allowPii) {
             $out[] = 'May see personal data';
         }

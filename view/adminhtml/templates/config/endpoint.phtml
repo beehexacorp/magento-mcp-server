@@ -176,7 +176,13 @@ $primaryUrl = $block->getPrimaryEndpointUrl();
                     <div class="admin__field-note"><?= $escaper->escapeHtml(__('Only takes effect while "Expose Customer Personal Data" is Yes in configuration. Leave unchecked unless this agent needs names, e-mails, phones or addresses.')) ?></div>
                 </div>
             </div>
-            <!-- beehexa-mcp:token-options -->
+            <div class="admin__field">
+                <label class="admin__field-label" for="beehexa-mcp-rate-limit"><span><?= $escaper->escapeHtml(__('Requests per Minute')) ?></span></label>
+                <div class="admin__field-control">
+                    <input type="number" min="1" step="1" class="admin__control-text" id="beehexa-mcp-rate-limit" name="rate_limit" style="max-width:10rem"/>
+                    <div class="admin__field-note"><?= $escaper->escapeHtml(__('Empty = the limit in configuration (MCP Server > Rate Limits).')) ?></div>
+                </div>
+            </div>
             <div class="admin__field">
                 <div class="admin__field-control">
                     <button type="submit" class="action-primary"><span><?= $escaper->escapeHtml(__('Create Token')) ?></span></button>

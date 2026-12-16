@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -238,7 +239,39 @@ def pii_section():
     check("switch off + token with --allow-pii -> no personal data", "mcp-fixture.example.test" not in b, b[:300])
 
 
-SECTIONS = [tokens_section, tools_section, scope_section, pii_section]
+def fresh_window():
+    """Wait for a new rate-limit minute if fewer than 15 s are left in the current one."""
+    left = 60 - time.time() % 60
+    if left < 15:
+        time.sleep(left + 0.5)
+
+
+def rate_section():
+    _, t = create_token("smoke rate", "--rate-limit=3")
+    fresh_window()
+    codes = [rpc(t, "ping")[0] for _ in range(3)]
+    status, body, headers = rpc(t, "ping")
+    check("token limit 3/min: 3 x 200 then 429", codes == [200, 200, 200] and status == 429, (codes, status))
+    retry = int(headers.get("Retry-After", "0"))
+    check("429 has Retry-After within the minute and JSON-RPC -32029",
+          1 <= retry <= 60 and (body or {}).get("error", {}).get("code") == -32029, (retry, body))
+    _, other = create_token("smoke rate other")
+    check("other token unaffected", rpc(other, "ping")[0] == 200)
+
+    magento("config:set", "beehexa_mcp/limits/failed_auth_per_minute", "3")
+    magento("cache:clean", "config")
+    try:
+        fresh_window()
+        bad = "bhxmcp_" + "0" * 64
+        codes = [rpc(bad, "ping")[0] for _ in range(4)]
+        check("failed auth 3/min per IP: 3 x 401 then 429", codes == [401, 401, 401, 429], codes)
+        check("valid token still works from that IP", rpc(other, "ping")[0] == 200)
+    finally:
+        sql("DELETE FROM core_config_data WHERE path = ?", "beehexa_mcp/limits/failed_auth_per_minute")
+        magento("cache:clean", "config")
+
+
+SECTIONS = [tokens_section, tools_section, scope_section, pii_section, rate_section]
 
 try:
     for section in SECTIONS:

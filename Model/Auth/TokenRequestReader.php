@@ -34,6 +34,7 @@ class TokenRequestReader
             'allowedTools' => $this->options->tools((array)$request->getParam('tools', [])),
             'allowedWebsites' => $this->options->websites((array)$request->getParam('websites', [])),
             'allowPii' => (bool)$request->getParam('allow_pii', false),
+            'rateLimit' => $this->options->rateLimit((string)$request->getParam('rate_limit', '')),
         ];
     }
 }

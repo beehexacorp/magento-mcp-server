@@ -36,6 +36,19 @@
                     <comment>Selected tools are switched off for every token: they are not listed to agents and cannot be called. Tools added by later versions are on unless you select them here. Each token can be limited further.</comment>
                 </field>
             </group>
+            <group id="limits" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Rate Limits</label>
+                <field id="requests_per_minute" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Requests per Minute per Token</label>
+                    <validate>validate-digits</validate>
+                    <comment>Above this, the endpoint answers 429 until the minute is over. A token can have its own limit. 0 = no limit.</comment>
+                </field>
+                <field id="failed_auth_per_minute" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Failed Logins per Minute per IP</label>
+                    <validate>validate-digits</validate>
+                    <comment>Above this, wrong tokens from that IP get 429 and are no longer written to the audit log. Valid tokens are never blocked. Behind a proxy or CDN, make Magento see the client IP (trusted proxy headers), or all clients share one IP. 0 = no limit.</comment>
+                </field>
+            </group>
         </section>
     </system>
 </config>

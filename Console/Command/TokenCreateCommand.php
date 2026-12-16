@@ -17,7 +17,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * bin/magento beehexa:mcp:token:create <name> [--expires-days=N] [--tools=a,b] [--websites=base,b2b] [--allow-pii]
+ * bin/magento beehexa:mcp:token:create <name> [--expires-days=N] [--tools=a,b] [--websites=base,b2b] [--allow-pii] [--rate-limit=N]
  *
  * Prints the raw token once.
  */
@@ -38,7 +38,8 @@ class TokenCreateCommand extends Command
             ->addOption('expires-days', null, InputOption::VALUE_REQUIRED, 'Expire after N days (default: never)')
             ->addOption('tools', null, InputOption::VALUE_REQUIRED, 'Comma-separated tool names this token may use (default: all)')
             ->addOption('websites', null, InputOption::VALUE_REQUIRED, 'Comma-separated website codes this token may read (default: all)')
-            ->addOption('allow-pii', null, InputOption::VALUE_NONE, 'May see customer personal data (only while "Expose Customer Personal Data" is on)');
+            ->addOption('allow-pii', null, InputOption::VALUE_NONE, 'May see customer personal data (only while "Expose Customer Personal Data" is on)')
+            ->addOption('rate-limit', null, InputOption::VALUE_REQUIRED, 'Requests per minute for this token (default: the configured limit)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -74,6 +75,7 @@ class TokenCreateCommand extends Command
             'allowedTools' => $this->options->tools($input->getOption('tools')),
             'allowedWebsites' => $this->options->websites($input->getOption('websites')),
             'allowPii' => (bool)$input->getOption('allow-pii'),
+            'rateLimit' => $this->options->rateLimit($input->getOption('rate-limit')),
         ];
     }
 }

@@ -21,8 +21,11 @@ echo "=== tools.py"; EXPECT_TOOLS=find_product,get_inventory,get_order,list_low_
 run "$DIR/pii.sh" "$BASE" "$COMPOSE_DIR"
 echo "=== platform.py"; python3 -I "$DIR/platform.py" "$BASE" "$COMPOSE_DIR" || rc=1
 echo "=== unit tests"
-(cd "$COMPOSE_DIR" && docker compose exec -T php vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist \
-    vendor/beehexacorp/module-mcp-server/Test/Unit 2>&1 | grep -E '^(OK|Tests:|FAILURES|ERRORS)') || rc=1
+UNIT=$(cd "$COMPOSE_DIR" && docker compose exec -T php vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist \
+    vendor/beehexacorp/module-mcp-server/Test/Unit 2>&1)
+grep -E '^(OK|Tests:|FAILURES|ERRORS)' <<<"$UNIT"
+# Only an "OK" summary is green (grep's own status used to hide failures).
+grep -q '^OK' <<<"$UNIT" || { echo "FAIL unit tests"; rc=1; }
 
 echo; [ $rc = 0 ] && echo "ALL GREEN" || echo "SOMETHING FAILED (see above)"
 exit $rc
