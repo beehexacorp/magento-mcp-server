@@ -13,10 +13,13 @@ All are read-only (`readOnlyHint: true`).
   - With MSI it ranks salable qty per stock (on hand + reservations − out-of-stock threshold) in one SQL query, then
     re-checks the top candidates with Magento's `GetProductSalableQty`. Without MSI it uses the stock item qty.
   - Composite, Manage Stock = No and disabled products are not ranked.
+  - Only products assigned to a website the stock serves are ranked (fixed 2026-12-16: a stray source item made
+    products of other websites show up at salable qty 0).
 - `get_inventory`: stock for one SKU.
   - With MSI: salable qty per stock and qty per source. Without MSI: falls back to the stock item.
   - Composite products return `qty: null` and a note to query their child SKUs.
 - `find_product`: by exact SKU, SKU contains, or name contains. Allowlisted fields only.
+  - Finds out-of-stock products too (fixed 2026-12-16: they were hidden when "Display Out of Stock Products" is No).
 - `get_order`: by `increment_id` (with optional store view) or `entity_id`. An `increment_id` shared by several
   store views returns every match with its store code.
 - `list_orders`: by status, store-local date range and store view.
@@ -32,30 +35,49 @@ All are read-only (`readOnlyHint: true`).
 - Only store base-URL hosts are accepted (DNS-rebinding protection). Behind a reverse proxy, a store host in
   `X-Forwarded-Host` is accepted. No CORS.
 
+### Tokens and access (added 2026-12-16)
+
+- One read-only Bearer token per client, separate from HexaSync (table `beehexa_mcp_token`).
+  - 256-bit random, stored as a SHA-256 hash, shown once.
+  - Optional expiry; revoke one token without touching the others; last-used time.
+  - Missing, invalid, expired or revoked token → 401, before the body is read.
+  - The single token of earlier builds is migrated as "Default (migrated)" and keeps working.
+- Per-token limits: which tools, which websites, personal data yes/no, requests per minute.
+  - Website-limited tokens only see orders, products, stocks and sources of their websites; anything else is
+    "not found" / "unknown".
+- Tools can be switched off for every token (Configuration > Tools > Disabled Tools).
+  - They read store-scoped values from their own websites' store views, whichever store URL they call.
+- Rate limits: per token (default 60/min) and per IP for wrong tokens (default 20/min) → 429 + `Retry-After`.
+  A valid token is never blocked by someone else's failures.
+- Audit log of every request (token, IP, tool, arguments, result, duration, personal data returned), with an
+  admin grid, its own ACL, and nightly cleanup (default 90 days). Failed logins: at most one row per IP and
+  60 rows in total per minute.
+
 ### Security and privacy
 
-- Read-only Bearer token, separate from HexaSync.
-  - 256-bit random, stored as a SHA-256 hash, shown once.
-  - Regenerating it kills the old token immediately.
-  - Missing or invalid token → 401, before the body is read.
 - Endpoint off by default; when off, it answers 404.
 - Order output is an allowlist: no names, e-mail, phone, addresses or comments.
-  - Opt-in `expose_pii` adds contact data, addresses and status history.
+  - Opt-in `expose_pii` adds contact data, addresses and status history, only for tokens allowed to see
+    personal data.
   - IP addresses and payment additional information are never returned.
 
 ### Admin and CLI
 
-- **HexaSync > MCP Server**: endpoint URLs, status, and Generate / Regenerate token.
-- ACL `Beehexa_McpServer::config`, plus `Beehexa_Base::hexasync` so restricted roles see the menu.
-- Stores > Configuration > Beehexa > MCP Server: enable flag and the privacy flag.
-- `bin/magento beehexa:mcp:token:generate [--regenerate]`.
+- **HexaSync > MCP Server**: endpoint URLs, status, token list with create / revoke.
+- **HexaSync > MCP Audit Log**: grid with filters.
+- ACL `Beehexa_McpServer::config` and `Beehexa_McpServer::audit_log`, plus `Beehexa_Base::hexasync` so restricted
+  roles see the menu.
+- Stores > Configuration > Beehexa > MCP Server: enable flag, privacy flag, disabled tools, rate limits, audit log.
+- `bin/magento beehexa:mcp:token:create|list|revoke` (replaces `token:generate`).
 
 ### Tests and dev tooling
 
-- PHPUnit suite: 82 tests.
+- PHPUnit suite: 119 tests.
 - End-to-end smoke scripts (`dev/smoke/all.sh`), which also run through a public tunnel URL.
 - Fixtures: known orders (incl. timezone edges and a duplicate `increment_id` across store views), known low stock
-  levels, and a restricted admin role.
+  levels, a second website with its own stock, product and order, and a restricted admin role.
+- `dev/smoke/platform.py`: tokens, tool access, website scope, personal data, rate limits, audit log.
+- `dev/smoke/all.sh` now fails when unit tests fail (it used to report green) and runs the admin checks too.
 
 ### Verified
 
