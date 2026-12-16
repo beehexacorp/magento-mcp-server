@@ -1,0 +1,3 @@
+# Dev-only fixtures and smoke scripts stay out of release archives (they write to the database).
+/dev export-ignore
+/.gitattributes export-ignore

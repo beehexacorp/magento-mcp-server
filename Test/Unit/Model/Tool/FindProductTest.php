@@ -17,9 +17,9 @@ use Magento\Framework\Api\SortOrderBuilder;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Mcp\Server\Exception\ToolCallException;
 use PHPUnit\Framework\MockObject\MockObject;
-use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Scope\ScopeGuard;
 use Magento\Store\Model\StoreManagerInterface;
+use Beehexa\McpServer\Test\Unit\Helper\TestContext;
 use PHPUnit\Framework\TestCase;
 
 class FindProductTest extends TestCase
@@ -82,7 +82,7 @@ class FindProductTest extends TestCase
             $this->repository,
             $this->criteriaBuilder,
             $sortBuilder,
-            new ScopeGuard(new RequestContext(), $this->createMock(StoreManagerInterface::class))
+            new ScopeGuard(TestContext::unrestricted(), $this->createMock(StoreManagerInterface::class))
         );
     }
 

@@ -27,6 +27,11 @@ use Magento\InventoryApi\Api\SourceItemsSaveInterface;
 use Magento\InventoryReservationsApi\Model\AppendReservationsInterface;
 use Magento\InventoryReservationsApi\Model\ReservationBuilderInterface;
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 require getcwd() . '/app/bootstrap.php';
 
 const QTY = [

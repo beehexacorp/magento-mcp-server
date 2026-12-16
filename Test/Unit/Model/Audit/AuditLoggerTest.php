@@ -126,6 +126,35 @@ class AuditLoggerTest extends TestCase
         $this->assertSame(2048, mb_strlen($this->rows[0]['arguments']));
     }
 
+    public function testUnauthorizedHasPerIpAndGlobalCaps(): void
+    {
+        $conn = $this->createMock(AdapterInterface::class);
+        $conn->method('insert')->willReturnCallback(function (string $t, array $row) {
+            $this->rows[] = $row;
+            return 1;
+        });
+        $resource = $this->createMock(ResourceConnection::class);
+        $resource->method('getConnection')->willReturn($conn);
+        $resource->method('getTableName')->willReturnArgument(0);
+        $config = $this->createMock(Config::class);
+        $config->method('isAuditEnabled')->willReturn(true);
+        $counts = [];
+        $limiter = $this->createMock(RateLimiter::class);
+        $limiter->method('hit')->willReturnCallback(function (string $bucket, int $limit) use (&$counts) {
+            $counts[$bucket] = ($counts[$bucket] ?? 0) + 1;
+            return $counts[$bucket] > $limit ? 30 : 0;
+        });
+        $logger = new AuditLogger($resource, $config, $limiter, $this->createMock(LoggerInterface::class));
+
+        $logger->unauthorized('198.51.100.1', null, 401, microtime(true));
+        $logger->unauthorized('198.51.100.1', null, 401, microtime(true)); // same IP, same minute
+        for ($i = 0; $i < 100; $i++) {
+            $logger->unauthorized('2001:db8::' . dechex($i + 1), null, 401, microtime(true)); // rotating IPs
+        }
+
+        $this->assertCount(AuditLogger::MAX_UNAUTHORIZED_PER_MINUTE, $this->rows);
+    }
+
     public function testThrottledUnauthorizedAndDisabledAndFailingDbWriteNothingAndNeverThrow(): void
     {
         $this->logger(true, 30)->unauthorized('ip', null, 401, microtime(true));

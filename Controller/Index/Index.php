@@ -18,6 +18,7 @@ use Beehexa\McpServer\Model\Http\Psr7Bridge;
 use Beehexa\McpServer\Model\Http\RateLimiter;
 use Beehexa\McpServer\Model\Mcp\ServerFactory;
 use Beehexa\McpServer\Model\Privacy\PiiPolicy;
+use Beehexa\McpServer\Model\Scope\ScopeGuard;
 use Magento\Framework\App\Action\HttpDeleteActionInterface;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\App\Action\HttpPostActionInterface;
@@ -60,7 +61,8 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         private readonly RateLimiter $rateLimiter,
         private readonly RemoteAddress $remoteAddress,
         private readonly AuditLogger $auditLogger,
-        private readonly PiiPolicy $piiPolicy
+        private readonly PiiPolicy $piiPolicy,
+        private readonly ScopeGuard $scopeGuard
     ) {
     }
 
@@ -93,6 +95,7 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
                 ->setHeader('WWW-Authenticate', 'Bearer realm="beehexa-mcp"', true);
         }
         $this->requestContext->setToken($token);
+        $this->scopeGuard->alignCurrentStore();
         $this->touch($token);
 
         $retryAfter = $this->limit('token:' . $token->id, $token->rateLimit ?? $this->config->getRequestsPerMinute());

@@ -55,8 +55,11 @@ class ToolPool
      */
     public function forToken(?Token $token): array
     {
+        if ($token === null) {
+            return []; // unauthenticated: nothing (the endpoint never gets here without a token)
+        }
         $disabled = array_flip($this->config->getDisabledTools());
-        $allowed = $token?->allowedTools === null ? null : array_flip($token->allowedTools);
+        $allowed = $token->allowedTools === null ? null : array_flip($token->allowedTools);
 
         return array_filter(
             $this->all(),

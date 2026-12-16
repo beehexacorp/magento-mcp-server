@@ -38,6 +38,11 @@ use Magento\Store\Model\ResourceModel\Store as StoreResource;
 use Magento\Store\Model\StoreFactory;
 use Magento\Store\Model\StoreManagerInterface;
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 require getcwd() . '/app/bootstrap.php';
 
 const EMAIL_DOMAIN = '@mcp-fixture.example.test';

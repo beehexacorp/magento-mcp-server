@@ -17,8 +17,8 @@ use Magento\Framework\ObjectManagerInterface;
 use Magento\Store\Api\Data\WebsiteInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Mcp\Server\Exception\ToolCallException;
-use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Scope\ScopeGuard;
+use Beehexa\McpServer\Test\Unit\Helper\TestContext;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -47,7 +47,7 @@ class ListLowStockTest extends TestCase
             $this->createMock(MetadataPool::class),
             $modules,
             $om,
-            new ScopeGuard(new RequestContext(), $stores)
+            new ScopeGuard(TestContext::unrestricted(), $stores)
         );
     }
 

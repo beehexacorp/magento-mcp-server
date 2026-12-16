@@ -185,6 +185,12 @@ def scope_section():
     check("b2b token: base product not found", sc and sc["total_count"] == 0, sc)
     sc = sc_of(call_tool(b2b, "find_product", {"query": "MCP B2B", "by": "name"})[1])
     check("b2b token: its product found by name", sc and [i["sku"] for i in sc["items"]] == [web["sku"]], sc)
+    # This URL resolves to the base website's store view; the b2b token must still read b2b store values.
+    for args in ({"query": web["sku"]}, {"query": "MCP-B2B", "by": "sku"}):
+        out = json.dumps(call_tool(b2b, "find_product", args)[1])
+        check(f"b2b token: no base store-view values ({args})", "LEAK" not in out and "MCP B2B Only Product" in out, out[:300])
+    out = json.dumps(call_tool(b2b, "get_inventory", {"sku": web["sku"]})[1])
+    check("b2b token: get_inventory name from its own store view", "LEAK" not in out, out[:300])
     sc = sc_of(call_tool(base, "find_product", {"query": web["sku"]})[1])
     check("base token: b2b-only product not found", sc and sc["total_count"] == 0, sc)
 

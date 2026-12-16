@@ -17,6 +17,11 @@ use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\State;
 use Magento\User\Model\UserFactory;
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 require getcwd() . '/app/bootstrap.php';
 
 const ROLE_NAME = 'MCP Server only (dev fixture)';

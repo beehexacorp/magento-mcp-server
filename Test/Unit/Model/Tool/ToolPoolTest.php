@@ -42,6 +42,13 @@ class ToolPoolTest extends TestCase
         ];
     }
 
+    public function testNoTokenGetsNoTools(): void
+    {
+        $pool = new ToolPool($this->createMock(Config::class), [$this->tool('a_tool')]);
+
+        $this->assertSame([], $pool->forToken(null));
+    }
+
     public function testRejectsNonTool(): void
     {
         $this->expectException(\LogicException::class);

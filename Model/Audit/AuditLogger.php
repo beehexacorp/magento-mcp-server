@@ -31,6 +31,8 @@ class AuditLogger
     private const MAX_ARGUMENTS = 2048;
     private const MAX_MESSAGE = 255;
     private const MAX_USER_AGENT = 255;
+    /** Failed-login rows per minute across all IPs. */
+    public const MAX_UNAUTHORIZED_PER_MINUTE = 60;
 
     public function __construct(
         private readonly ResourceConnection $resource,
@@ -42,7 +44,8 @@ class AuditLogger
 
     public function unauthorized(string $ip, ?string $userAgent, int $httpStatus, float $startedAt): void
     {
-        if ($this->once('unauthorized:' . $ip)) {
+        // Per IP once a minute, and a global cap so rotating IPs cannot flood the table.
+        if ($this->once('unauthorized:' . $ip) && $this->within('unauthorized:*', self::MAX_UNAUTHORIZED_PER_MINUTE)) {
             $this->write(null, $ip, $userAgent, null, null, null, self::UNAUTHORIZED, $httpStatus, 'Unauthorized', $startedAt, false);
         }
     }
@@ -166,8 +169,14 @@ class AuditLogger
     /** True the first time in the current minute for this key. */
     private function once(string $key): bool
     {
+        return $this->within($key, 1);
+    }
+
+    /** True for the first $limit times in the current minute for this key. */
+    private function within(string $key, int $limit): bool
+    {
         try {
-            return $this->rateLimiter->hit('audit:' . $key, 1) === 0;
+            return $this->rateLimiter->hit('audit:' . $key, $limit) === 0;
         } catch (\Throwable) {
             return true;
         }

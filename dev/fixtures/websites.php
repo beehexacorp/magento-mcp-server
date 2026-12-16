@@ -5,7 +5,8 @@
  * Creates once, then reuses:
  *   website mcp_b2b → store group "MCP B2B Store" → store view mcp_b2b_en
  *   source mcp_b2b_src + stock "MCP B2B Stock" (sales channel: website mcp_b2b only)
- *   product MCP-B2B-ONLY (simple, website mcp_b2b only), 3 units at mcp_b2b_src
+ *   product MCP-B2B-ONLY (simple, website mcp_b2b only), 3 units at mcp_b2b_src; its name on the BASE default
+ *     store view is "LEAK base store view name" (must never reach a token limited to mcp_b2b)
  *   one guest order in mcp_b2b_en for MCP-B2B-ONLY, re-dated to 50 days ago on every run
  *     → its reservation leaves salable qty 2 on MCP B2B Stock
  * Writes var/mcp-fixture-websites.json. Requires system/smtp/disable=1 (no mail).
@@ -47,6 +48,11 @@ use Magento\Store\Model\ResourceModel\Website as WebsiteResource;
 use Magento\Store\Model\StoreFactory;
 use Magento\Store\Model\StoreManagerInterface;
 use Magento\Store\Model\WebsiteFactory;
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
 
 require getcwd() . '/app/bootstrap.php';
 
@@ -145,6 +151,14 @@ try {
         ->setStockData(['use_config_manage_stock' => 1, 'qty' => 0, 'is_in_stock' => 1]);
     $products->save($product);
 }
+// A store-view value on the BASE website's default store view: a token limited to mcp_b2b must never see it,
+// even when it calls the base website's URL (store-scoped values come from the current store).
+$om->get(\Magento\Catalog\Model\ResourceModel\Product\Action::class)->updateAttributes(
+    [(int)$products->get(SKU)->getId()],
+    ['name' => 'LEAK base store view name'],
+    (int)$storeManager->getStore('default')->getId()
+);
+
 // Source item written directly: SourceItemsSaveInterface reindexes catalog search when saleability
 // changes, and this stack has no search engine.
 $db->insertOnDuplicate(

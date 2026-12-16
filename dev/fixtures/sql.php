@@ -11,6 +11,11 @@ declare(strict_types=1);
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\ResourceConnection;
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 require getcwd() . '/app/bootstrap.php';
 
 $sql = $argv[1] ?? '';

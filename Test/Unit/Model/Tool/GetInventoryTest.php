@@ -26,8 +26,8 @@ use Magento\Store\Api\Data\WebsiteInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Mcp\Server\Exception\ToolCallException;
 use PHPUnit\Framework\MockObject\MockObject;
-use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Scope\ScopeGuard;
+use Beehexa\McpServer\Test\Unit\Helper\TestContext;
 use PHPUnit\Framework\TestCase;
 
 class GetInventoryTest extends TestCase
@@ -71,7 +71,7 @@ class GetInventoryTest extends TestCase
             $this->stockRegistry,
             $this->modules,
             $this->objectManager,
-            new ScopeGuard(new RequestContext(), $this->storeManager)
+            new ScopeGuard(TestContext::unrestricted(), $this->storeManager)
         );
     }
 

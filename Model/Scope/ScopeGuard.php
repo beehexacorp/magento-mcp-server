@@ -26,9 +26,12 @@ class ScopeGuard
     ) {
     }
 
+    /** No token in context (never the case on the endpoint) counts as restricted to nothing. */
     public function isRestricted(): bool
     {
-        return $this->requestContext->getToken()?->allowedWebsites !== null;
+        $token = $this->requestContext->getToken();
+
+        return $token === null || $token->allowedWebsites !== null;
     }
 
     /**
@@ -38,7 +41,8 @@ class ScopeGuard
      */
     public function websites(): array
     {
-        $allowed = $this->requestContext->getToken()?->allowedWebsites;
+        $token = $this->requestContext->getToken();
+        $allowed = $token === null ? [] : $token->allowedWebsites;
         $out = [];
         foreach ($this->storeManager->getWebsites() as $website) {
             if ($allowed === null || in_array((string)$website->getCode(), $allowed, true)) {
@@ -143,6 +147,26 @@ class ScopeGuard
         }
 
         return (int)array_key_first($this->stores());
+    }
+
+    /**
+     * Makes the current store view one the token may read.
+     *
+     * Store-scoped values (product name, status, website price…) come from the current store, which
+     * Magento resolves from the request URL. A token limited to website B calling website A's URL
+     * would otherwise read A's values for B's products. Switch to the token's default store view.
+     */
+    public function alignCurrentStore(): void
+    {
+        if (!$this->isRestricted()) {
+            return;
+        }
+        $current = (int)$this->storeManager->getStore()->getId();
+        if (!isset($this->stores()[$current])) {
+            $target = $this->defaultStoreId();
+            // No store view in scope at all: the admin store (values without store overrides).
+            $this->storeManager->setCurrentStore($target > 0 ? $target : 0);
+        }
     }
 
     public function isProductInScope(ProductInterface $product): bool

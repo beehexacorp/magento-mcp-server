@@ -20,9 +20,9 @@ use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Store\Api\Data\StoreInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Mcp\Server\Exception\ToolCallException;
-use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Scope\ScopeGuard;
 use Magento\Store\Api\Data\WebsiteInterface;
+use Beehexa\McpServer\Test\Unit\Helper\TestContext;
 use PHPUnit\Framework\TestCase;
 
 class ListOrdersTest extends TestCase
@@ -80,7 +80,7 @@ class ListOrdersTest extends TestCase
         $tz = $this->createMock(TimezoneInterface::class);
         $tz->method('getConfigTimezone')->willReturn('UTC');
 
-        return new ListOrders($repo, $builder, $sort, $mapper, $tz, new DateRange(), new ScopeGuard(new RequestContext(), $stores));
+        return new ListOrders($repo, $builder, $sort, $mapper, $tz, new DateRange(), new ScopeGuard(TestContext::unrestricted(), $stores));
     }
 
     public function testDefaultWindowIsBoundedAndFiltersOnCreatedAt(): void
