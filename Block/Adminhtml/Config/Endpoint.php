@@ -12,6 +12,7 @@ use Beehexa\McpServer\Model\Auth\TokenRepository;
 use Beehexa\McpServer\Model\Auth\TokenRequestReader;
 use Beehexa\McpServer\Model\Auth\TokenRestrictions;
 use Beehexa\McpServer\Model\Config;
+use Beehexa\McpServer\Model\Config\Source\Tools as ToolsSource;
 use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
 use Magento\Framework\UrlInterface;
@@ -32,6 +33,7 @@ class Endpoint extends Template
         private readonly TokenRepository $tokenRepository,
         private readonly IssuedTokenHolder $issuedTokenHolder,
         private readonly TokenRestrictions $restrictions,
+        private readonly ToolsSource $toolsSource,
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -69,6 +71,14 @@ class Endpoint extends Template
     public function getExpiryChoices(): array
     {
         return TokenRequestReader::EXPIRY_CHOICES;
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    public function getToolOptions(): array
+    {
+        return $this->toolsSource->toOptionArray();
     }
 
     /** UTC datetime from the token table → admin locale and timezone. */

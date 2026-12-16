@@ -15,6 +15,7 @@ class Config
 {
     public const XML_PATH_ENABLED = 'beehexa_mcp/general/enabled';
     public const XML_PATH_EXPOSE_PII = 'beehexa_mcp/privacy/expose_pii';
+    public const XML_PATH_DISABLED_TOOLS = 'beehexa_mcp/tools/disabled';
 
     public function __construct(private readonly ScopeConfigInterface $scopeConfig)
     {
@@ -31,5 +32,17 @@ class Config
     public function isPiiExposed(): bool
     {
         return $this->scopeConfig->isSetFlag(self::XML_PATH_EXPOSE_PII);
+    }
+
+    /**
+     * Tools switched off for every token.
+     *
+     * @return list<string>
+     */
+    public function getDisabledTools(): array
+    {
+        $value = (string)$this->scopeConfig->getValue(self::XML_PATH_DISABLED_TOOLS);
+
+        return array_values(array_filter(array_map('trim', explode(',', $value)), 'strlen'));
     }
 }

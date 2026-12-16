@@ -16,8 +16,13 @@ class TokenRequestReader
     /** Offered in the form; any other value is refused. */
     public const EXPIRY_CHOICES = [30, 90, 180, 365];
 
+    public function __construct(private readonly TokenOptions $options)
+    {
+    }
+
     /**
      * @return array<string, mixed>
+     * @throws \Magento\Framework\Exception\LocalizedException
      */
     public function read(RequestInterface $request): array
     {
@@ -26,6 +31,7 @@ class TokenRequestReader
         return [
             'name' => (string)$request->getParam('name', ''),
             'expiresInDays' => in_array((int)$expires, self::EXPIRY_CHOICES, true) ? (int)$expires : null,
+            'allowedTools' => $this->options->tools((array)$request->getParam('tools', [])),
         ];
     }
 }

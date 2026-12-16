@@ -105,7 +105,36 @@ def tokens_section():
     check("last_used_at recorded", row["last_used_at"] is not None, row)
 
 
-SECTIONS = [tokens_section]
+ALL_TOOLS = ["find_product", "get_inventory", "get_order", "list_low_stock", "list_orders"]
+
+
+def tools_section():
+    _, t = create_token("smoke tools", "--tools=get_inventory,find_product")
+    check("restricted token: tools/list = its tools", tool_names(t) == ["find_product", "get_inventory"], tool_names(t))
+    status, body, _ = call_tool(t, "list_orders", {})
+    check("restricted token: other tool refused", status == 200 and "error" in (body or {}), body)
+    status, body, _ = call_tool(t, "get_inventory", {"sku": "24-MB01"})
+    check("restricted token: allowed tool works", status == 200 and not body["result"].get("isError"), body)
+
+    try:
+        magento("beehexa:mcp:token:create", "smoke bad", "--tools=drop_table")
+        check("unknown tool name refused by token:create", False, "accepted")
+    except RuntimeError as e:
+        check("unknown tool name refused by token:create", "Unknown tool" in str(e), str(e)[-200:])
+
+    _, u = create_token("smoke unrestricted")
+    magento("config:set", "beehexa_mcp/tools/disabled", "find_product")
+    magento("cache:clean", "config")
+    try:
+        check("globally disabled tool hidden", tool_names(u) == [n for n in ALL_TOOLS if n != "find_product"], tool_names(u))
+        check("globally disabled tool hidden even if token allows it", tool_names(t) == ["get_inventory"], tool_names(t))
+    finally:
+        sql("DELETE FROM core_config_data WHERE path = ?", "beehexa_mcp/tools/disabled")
+        magento("cache:clean", "config")
+    check("re-enabled: all tools back", tool_names(u) == ALL_TOOLS, tool_names(u))
+
+
+SECTIONS = [tokens_section, tools_section]
 
 try:
     for section in SECTIONS:

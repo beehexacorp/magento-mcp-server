@@ -132,6 +132,22 @@ $primaryUrl = $block->getPrimaryEndpointUrl();
                     </select>
                 </div>
             </div>
+            <div class="admin__field">
+                <span class="admin__field-label"><span><?= $escaper->escapeHtml(__('Tools')) ?></span></span>
+                <div class="admin__field-control">
+                    <?php foreach ($block->getToolOptions() as $option): ?>
+                        <div class="admin__field-option">
+                            <input type="checkbox" class="admin__control-checkbox" name="tools[]"
+                                   id="beehexa-mcp-tool-<?= $escaper->escapeHtmlAttr($option['value']) ?>"
+                                   value="<?= $escaper->escapeHtmlAttr($option['value']) ?>"/>
+                            <label class="admin__field-label" for="beehexa-mcp-tool-<?= $escaper->escapeHtmlAttr($option['value']) ?>">
+                                <?= $escaper->escapeHtml($option['label']) ?>
+                            </label>
+                        </div>
+                    <?php endforeach; ?>
+                    <div class="admin__field-note"><?= $escaper->escapeHtml(__('Leave all unchecked to allow every tool, including tools added by later versions. Tools disabled in configuration stay off for every token.')) ?></div>
+                </div>
+            </div>
             <!-- beehexa-mcp:token-options -->
             <div class="admin__field">
                 <div class="admin__field-control">

@@ -23,6 +23,12 @@ MENU_URL=$(grep -o 'href="[^"]*beehexa_mcp/config/index[^"]*"' "$PAGE" | head -1
 curl -s -c "$JAR" -b "$JAR" -o "$PAGE" "$MENU_URL"
 grep -q '/beehexa-mcp</code>' "$PAGE" && pass "page shows endpoint URL" || bad "endpoint URL missing on page"
 grep -q 'beehexa-mcp-token-form' "$PAGE" && pass "page has token form" || bad "token form missing"
+grep -q 'name="tools\[\]"' "$PAGE" && pass "token form offers tools" || bad "token form has no tool choices"
+CONFIG_URL=$(grep -o 'href="[^"]*section/beehexa_mcp[^"]*"' "$PAGE" | head -1 | sed 's/^href="//;s/"$//')
+curl -s -c "$JAR" -b "$JAR" -o "$PAGE.cfg" "$CONFIG_URL"
+grep -q 'Disabled Tools' "$PAGE.cfg" && pass "configuration shows Disabled Tools" || bad "Disabled Tools missing in configuration"
+rm -f "$PAGE.cfg"
+curl -s -c "$JAR" -b "$JAR" -o "$PAGE" "$MENU_URL"
 
 ACTION=$(grep -o 'id="beehexa-mcp-token-form" class="admin__fieldset" action="[^"]*"' "$PAGE" | sed 's/.*action="//;s/"$//')
 create() {  # $1 = name -> prints the raw token from the response page

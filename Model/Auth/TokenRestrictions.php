@@ -16,6 +16,11 @@ class TokenRestrictions
      */
     public function describe(Token $token): array
     {
-        return [];
+        $out = [];
+        if ($token->allowedTools !== null) {
+            $out[] = 'Tools: ' . ($token->allowedTools === [] ? 'none' : implode(', ', $token->allowedTools));
+        }
+
+        return $out;
     }
 }

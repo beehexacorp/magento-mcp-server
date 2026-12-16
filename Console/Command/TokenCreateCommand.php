@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Console\Command;
 
+use Beehexa\McpServer\Model\Auth\TokenOptions;
 use Beehexa\McpServer\Model\Auth\TokenRepository;
 use Magento\Framework\Console\Cli;
 use Magento\Framework\Exception\LocalizedException;
@@ -16,14 +17,16 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * bin/magento beehexa:mcp:token:create <name> [--expires-days=N]
+ * bin/magento beehexa:mcp:token:create <name> [--expires-days=N] [--tools=a,b]
  *
  * Prints the raw token once.
  */
 class TokenCreateCommand extends Command
 {
-    public function __construct(private readonly TokenRepository $tokenRepository)
-    {
+    public function __construct(
+        private readonly TokenRepository $tokenRepository,
+        private readonly TokenOptions $options
+    ) {
         parent::__construct();
     }
 
@@ -32,7 +35,8 @@ class TokenCreateCommand extends Command
         $this->setName('beehexa:mcp:token:create')
             ->setDescription('Create a read-only Bearer token for the Beehexa MCP endpoint (shown once).')
             ->addArgument('name', InputArgument::REQUIRED, 'Label, e.g. "Claude Code - Jane"')
-            ->addOption('expires-days', null, InputOption::VALUE_REQUIRED, 'Expire after N days (default: never)');
+            ->addOption('expires-days', null, InputOption::VALUE_REQUIRED, 'Expire after N days (default: never)')
+            ->addOption('tools', null, InputOption::VALUE_REQUIRED, 'Comma-separated tool names this token may use (default: all)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -65,6 +69,7 @@ class TokenCreateCommand extends Command
         return [
             'name' => (string)$input->getArgument('name'),
             'expiresInDays' => $expires === null ? null : (int)$expires,
+            'allowedTools' => $this->options->tools($input->getOption('tools')),
         ];
     }
 }

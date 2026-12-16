@@ -27,6 +27,15 @@
                     <comment><![CDATA[<strong>Off by default.</strong> When Yes, order tools also return customer name, e-mail, phone, billing/shipping addresses and order comments, and that data is sent to the AI agent's model provider. IP addresses and payment details are never returned.]]></comment>
                 </field>
             </group>
+            <group id="tools" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Tools</label>
+                <field id="disabled" translate="label comment" type="multiselect" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Disabled Tools</label>
+                    <source_model>Beehexa\McpServer\Model\Config\Source\Tools</source_model>
+                    <can_be_empty>1</can_be_empty>
+                    <comment>Selected tools are switched off for every token: they are not listed to agents and cannot be called. Tools added by later versions are on unless you select them here. Each token can be limited further.</comment>
+                </field>
+            </group>
         </section>
     </system>
 </config>

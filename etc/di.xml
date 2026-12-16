@@ -16,7 +16,7 @@
             </argument>
         </arguments>
     </type>
-    <type name="Beehexa\McpServer\Model\Mcp\ServerFactory">
+    <type name="Beehexa\McpServer\Model\Tool\ToolPool">
         <arguments>
             <argument name="tools" xsi:type="array">
                 <item name="get_inventory" xsi:type="object">Beehexa\McpServer\Model\Tool\GetInventory</item>
