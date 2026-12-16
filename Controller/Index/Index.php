@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Controller\Index;
 
+use Beehexa\McpServer\Model\Audit\AuditLogger;
 use Beehexa\McpServer\Model\Auth\BearerValidator;
 use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Auth\Token;
@@ -16,6 +17,7 @@ use Beehexa\McpServer\Model\Http\JsonRpcBodyParser;
 use Beehexa\McpServer\Model\Http\Psr7Bridge;
 use Beehexa\McpServer\Model\Http\RateLimiter;
 use Beehexa\McpServer\Model\Mcp\ServerFactory;
+use Beehexa\McpServer\Model\Privacy\PiiPolicy;
 use Magento\Framework\App\Action\HttpDeleteActionInterface;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\App\Action\HttpPostActionInterface;
@@ -56,7 +58,9 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         private readonly RequestContext $requestContext,
         private readonly TokenRepository $tokenRepository,
         private readonly RateLimiter $rateLimiter,
-        private readonly RemoteAddress $remoteAddress
+        private readonly RemoteAddress $remoteAddress,
+        private readonly AuditLogger $auditLogger,
+        private readonly PiiPolicy $piiPolicy
     ) {
     }
 
@@ -71,14 +75,19 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
             return $this->methodNotAllowed();
         }
 
+        $startedAt = microtime(true);
+        $ip = $this->clientIp();
+        $userAgent = $this->request->getHeader('User-Agent') ?: null;
+
         // Authenticate before reading or decoding the body.
         // Valid tokens are never blocked by other clients' failures; wrong tokens are counted per IP.
         $token = $this->bearerValidator->authenticate($this->request);
         if ($token === null) {
-            $retryAfter = $this->limit('authfail:' . $this->clientIp(), $this->config->getFailedAuthPerMinute());
+            $retryAfter = $this->limit('authfail:' . $ip, $this->config->getFailedAuthPerMinute());
             if ($retryAfter > 0) {
-                return $this->tooManyRequests($retryAfter);
+                return $this->tooManyRequests($retryAfter); // not audited: that is what a flood wants
             }
+            $this->auditLogger->unauthorized($ip, $userAgent, 401, $startedAt);
 
             return $this->jsonRpcError(401, -32001, 'Unauthorized')
                 ->setHeader('WWW-Authenticate', 'Bearer realm="beehexa-mcp"', true);
@@ -88,13 +97,17 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
 
         $retryAfter = $this->limit('token:' . $token->id, $token->rateLimit ?? $this->config->getRequestsPerMinute());
         if ($retryAfter > 0) {
+            $this->auditLogger->rateLimited($token, $ip, $userAgent, $startedAt);
+
             return $this->tooManyRequests($retryAfter);
         }
 
         $body = (string)$this->request->getContent();
         try {
-            $this->bodyParser->parse($body, $this->request->getHeader('Content-Length') ?: null);
+            $message = $this->bodyParser->parse($body, $this->request->getHeader('Content-Length') ?: null);
         } catch (InvalidBodyException $e) {
+            $this->auditLogger->request($token, $ip, $userAgent, null, 400, null, $startedAt, false, $e->getMessage());
+
             return $this->jsonRpcError(400, $e->getJsonRpcCode(), $e->getMessage());
         }
 
@@ -103,9 +116,24 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         } catch (\Throwable $e) {
             // Never leak a stack trace to the agent; details go to the Magento log.
             $this->logger->error('Beehexa_McpServer: unhandled error serving MCP request', ['exception' => $e]);
+            $this->auditLogger->request($token, $ip, $userAgent, $message, 500, null, $startedAt, false, 'Internal error');
 
             return $this->jsonRpcError(500, -32603, 'Internal error');
         }
+
+        $stream = $response->getBody();
+        // Streams that cannot be re-read (long-lived SSE) are not inspected; the outcome is then the HTTP status.
+        $responseBody = $stream->isSeekable() ? (string)$stream : null;
+        $this->auditLogger->request(
+            $token,
+            $ip,
+            $userAgent,
+            $message,
+            $response->getStatusCode(),
+            $responseBody,
+            $startedAt,
+            $this->piiPolicy->wasReturned()
+        );
 
         return $this->noCache($this->psr7Bridge->toResult($response));
     }

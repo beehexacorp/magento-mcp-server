@@ -14,6 +14,7 @@
                 -->
                 <resource id="Beehexa_Base::hexasync" title="HexaSync" translate="title" sortOrder="20">
                     <resource id="Beehexa_McpServer::config" title="MCP Server" translate="title" sortOrder="50"/>
+                    <resource id="Beehexa_McpServer::audit_log" title="MCP Audit Log" translate="title" sortOrder="51"/>
                 </resource>
             </resource>
         </resources>

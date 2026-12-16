@@ -239,10 +239,10 @@ def pii_section():
     check("switch off + token with --allow-pii -> no personal data", "mcp-fixture.example.test" not in b, b[:300])
 
 
-def fresh_window():
-    """Wait for a new rate-limit minute if fewer than 15 s are left in the current one."""
+def fresh_window(always=False):
+    """Wait for a new rate-limit minute: always, or only if fewer than 15 s are left in this one."""
     left = 60 - time.time() % 60
-    if left < 15:
+    if always or left < 15:
         time.sleep(left + 0.5)
 
 
@@ -261,7 +261,7 @@ def rate_section():
     magento("config:set", "beehexa_mcp/limits/failed_auth_per_minute", "3")
     magento("cache:clean", "config")
     try:
-        fresh_window()
+        fresh_window(always=True)  # earlier sections' failed logins count in the current minute
         bad = "bhxmcp_" + "0" * 64
         codes = [rpc(bad, "ping")[0] for _ in range(4)]
         check("failed auth 3/min per IP: 3 x 401 then 429", codes == [401, 401, 401, 429], codes)
@@ -271,7 +271,72 @@ def rate_section():
         magento("cache:clean", "config")
 
 
-SECTIONS = [tokens_section, tools_section, scope_section, pii_section, rate_section]
+def audit_rows(token_id):
+    return sql("SELECT * FROM beehexa_mcp_audit_log WHERE token_id = ? ORDER BY log_id", token_id)
+
+
+def audit_section():
+    t_id, t = create_token("smoke audit")
+    call_tool(t, "get_inventory", {"sku": "24-MB01"})
+    call_tool(t, "get_inventory", {"sku": "NO-SUCH-SKU"})
+    call_tool(t, "drop_everything", {})
+    rpc(t, "ping")
+    rpc(t, "tools/list")
+    rows = audit_rows(t_id)
+    got = [(r["rpc_method"], r["tool_name"], r["outcome"]) for r in rows]
+    check("audit: one row per request, ping skipped, outcomes right", got == [
+        ("tools/call", "get_inventory", "ok"),
+        ("tools/call", "get_inventory", "tool_error"),
+        ("tools/call", "drop_everything", "rpc_error"),
+        ("tools/list", None, "ok"),
+    ], got)
+    first = rows[0] if rows else {}
+    check("audit: token name, arguments, IP, status, duration recorded",
+          first.get("token_name") == "smoke audit" and first.get("arguments") == '{"sku":"24-MB01"}'
+          and first.get("remote_ip") and first.get("http_status") == "200" and first.get("duration_ms") is not None, first)
+    check("audit: tool error message kept", rows[1:2] and "NO-SUCH-SKU" in (rows[1]["error_message"] or ""), rows[1:2])
+
+    order = json.load(open(os.path.join(VAR, "mcp-fixture-orders.json")))["orders"]["today_0030"]
+    p_id, p = create_token("smoke audit pii", "--allow-pii")
+    magento("config:set", "beehexa_mcp/privacy/expose_pii", "1")
+    magento("cache:clean", "config")
+    try:
+        call_tool(p, "get_order", {"entity_id": order["entity_id"]})
+        call_tool(p, "get_inventory", {"sku": "24-MB01"})
+    finally:
+        magento("config:set", "beehexa_mcp/privacy/expose_pii", "0")
+        magento("cache:clean", "config")
+    flags = [(r["tool_name"], r["pii_returned"]) for r in audit_rows(p_id)]
+    check("audit: personal data flagged only on the response that had it",
+          flags == [("get_order", "1"), ("get_inventory", "0")], flags)
+
+    r_id, r = create_token("smoke audit rate", "--rate-limit=1")
+    fresh_window()
+    rpc(r, "tools/list")
+    rpc(r, "tools/list")
+    rpc(r, "tools/list")
+    outcomes = [x["outcome"] for x in audit_rows(r_id)]
+    check("audit: rate-limited requests recorded once per minute", outcomes == ["ok", "rate_limited"], outcomes)
+
+    before = int(sql("SELECT COALESCE(MAX(log_id), 0) AS m FROM beehexa_mcp_audit_log")[0]["m"])
+    rpc("bhxmcp_" + "1" * 64, "ping")
+    recent = sql("SELECT COUNT(*) AS n FROM beehexa_mcp_audit_log WHERE outcome = 'unauthorized' "
+                 "AND created_at >= UTC_TIMESTAMP() - INTERVAL 2 MINUTE")[0]["n"]
+    check("audit: failed login recorded (at most once per IP per minute)", int(recent) >= 1, recent)
+    rpc("bhxmcp_" + "1" * 64, "ping")
+    new_unauth = sql("SELECT COUNT(*) AS n FROM beehexa_mcp_audit_log WHERE outcome = 'unauthorized' AND log_id > ?", before)[0]["n"]
+    check("audit: repeated failed logins in the same minute not recorded again", int(new_unauth) <= 1, new_unauth)
+
+    sql("INSERT INTO beehexa_mcp_audit_log (created_at, outcome, remote_ip, error_message) "
+        "VALUES (UTC_TIMESTAMP() - INTERVAL 200 DAY, 'ok', '192.0.2.1', 'smoke old row')")
+    deleted = php("-r", "require 'app/bootstrap.php'; echo \\Magento\\Framework\\App\\Bootstrap::create(BP, $_SERVER)"
+                  "->getObjectManager()->get(\\Beehexa\\McpServer\\Cron\\CleanAuditLog::class)->execute();")
+    left = sql("SELECT COUNT(*) AS n FROM beehexa_mcp_audit_log WHERE error_message = 'smoke old row'")[0]["n"]
+    check("audit: cleanup cron deletes rows past retention, keeps recent ones",
+          int(left) == 0 and int(deleted) >= 1 and audit_rows(t_id), (deleted, left))
+
+
+SECTIONS = [tokens_section, tools_section, scope_section, pii_section, audit_section, rate_section]
 
 try:
     for section in SECTIONS:

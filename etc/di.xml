@@ -36,4 +36,19 @@
             </argument>
         </arguments>
     </virtualType>
+    <!-- Admin grid HexaSync > MCP Audit Log -->
+    <type name="Magento\Framework\View\Element\UiComponent\DataProvider\CollectionFactory">
+        <arguments>
+            <argument name="collections" xsi:type="array">
+                <item name="beehexa_mcp_audit_log_listing_data_source" xsi:type="string">Beehexa\McpServer\Model\ResourceModel\AuditLog\Grid\Collection</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="Beehexa\McpServer\Model\ResourceModel\AuditLog\Grid\Collection"
+                 type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">beehexa_mcp_audit_log</argument>
+            <argument name="resourceModel" xsi:type="string">Beehexa\McpServer\Model\ResourceModel\AuditLog</argument>
+        </arguments>
+    </virtualType>
 </config>

@@ -15,6 +15,8 @@ use Beehexa\McpServer\Model\Config;
  */
 class PiiPolicy
 {
+    private bool $returned = false;
+
     public function __construct(
         private readonly Config $config,
         private readonly RequestContext $requestContext
@@ -24,5 +26,16 @@ class PiiPolicy
     public function isExposed(): bool
     {
         return $this->config->isPiiExposed() && ($this->requestContext->getToken()?->allowPii ?? false);
+    }
+
+    /** Called by mappers when they put personal data into a response (recorded in the audit log). */
+    public function markReturned(): void
+    {
+        $this->returned = true;
+    }
+
+    public function wasReturned(): bool
+    {
+        return $this->returned;
     }
 }

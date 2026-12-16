@@ -18,5 +18,30 @@
             "PRIMARY": true,
             "BEEHEXA_MCP_TOKEN_TOKEN_HASH": true
         }
+    },
+    "beehexa_mcp_audit_log": {
+        "column": {
+            "log_id": true,
+            "created_at": true,
+            "token_id": true,
+            "token_name": true,
+            "remote_ip": true,
+            "user_agent": true,
+            "rpc_method": true,
+            "tool_name": true,
+            "arguments": true,
+            "outcome": true,
+            "http_status": true,
+            "error_message": true,
+            "duration_ms": true,
+            "pii_returned": true
+        },
+        "index": {
+            "BEEHEXA_MCP_AUDIT_LOG_CREATED_AT": true,
+            "BEEHEXA_MCP_AUDIT_LOG_TOKEN_ID_CREATED_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
     }
 }

@@ -100,6 +100,7 @@ class OrderMapper
         ];
 
         if ($this->piiPolicy->isExposed()) {
+            $this->piiPolicy->markReturned();
             $billing = $order->getBillingAddress();
             $out['customer'] = [
                 'firstname' => $order->getCustomerFirstname(),

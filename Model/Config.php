@@ -18,6 +18,8 @@ class Config
     public const XML_PATH_DISABLED_TOOLS = 'beehexa_mcp/tools/disabled';
     public const XML_PATH_REQUESTS_PER_MINUTE = 'beehexa_mcp/limits/requests_per_minute';
     public const XML_PATH_FAILED_AUTH_PER_MINUTE = 'beehexa_mcp/limits/failed_auth_per_minute';
+    public const XML_PATH_AUDIT_ENABLED = 'beehexa_mcp/audit/enabled';
+    public const XML_PATH_AUDIT_RETENTION_DAYS = 'beehexa_mcp/audit/retention_days';
 
     public function __construct(private readonly ScopeConfigInterface $scopeConfig)
     {
@@ -58,5 +60,16 @@ class Config
     public function getFailedAuthPerMinute(): int
     {
         return max(0, (int)$this->scopeConfig->getValue(self::XML_PATH_FAILED_AUTH_PER_MINUTE));
+    }
+
+    public function isAuditEnabled(): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_PATH_AUDIT_ENABLED);
+    }
+
+    /** Days to keep audit rows; 0 = keep forever. */
+    public function getAuditRetentionDays(): int
+    {
+        return max(0, (int)$this->scopeConfig->getValue(self::XML_PATH_AUDIT_RETENTION_DAYS));
     }
 }

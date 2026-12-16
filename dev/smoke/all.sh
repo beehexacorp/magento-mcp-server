@@ -20,6 +20,18 @@ run "$DIR/enable-flag.sh" "$BASE" "" "$COMPOSE_DIR"   # token via $MCP_TOKEN
 echo "=== tools.py"; EXPECT_TOOLS=find_product,get_inventory,get_order,list_low_stock,list_orders python3 -I "$DIR/tools.py" "$BASE" || rc=1
 run "$DIR/pii.sh" "$BASE" "$COMPOSE_DIR"
 echo "=== platform.py"; python3 -I "$DIR/platform.py" "$BASE" "$COMPOSE_DIR" || rc=1
+# Admin UI, if the dev stack's credential files are readable (user/password lines, never echoed).
+CREDS="${MCP_CREDS_DIR:-/srv/magento-data/credentials}"
+cred() { grep -i "^$2" "$1" | head -1 | sed 's/^[^:=]*[:=] *//'; }
+if [ -r "$CREDS/mcp-dev-admin.txt" ] && [ -r "$CREDS/mcp-dev-limited-admin.txt" ]; then
+    echo "=== admin.sh (full admin)"
+    "$DIR/admin.sh" "$(cred "$CREDS/mcp-dev-admin.txt" user)" "$(cred "$CREDS/mcp-dev-admin.txt" password)" "$BASE" || rc=1
+    echo "=== admin.sh (MCP Server-only role)"
+    EXPECT_AUDIT=0 "$DIR/admin.sh" "$(cred "$CREDS/mcp-dev-limited-admin.txt" user)" \
+        "$(cred "$CREDS/mcp-dev-limited-admin.txt" password)" "$BASE" || rc=1
+else
+    echo "=== admin.sh skipped (no credential files in $CREDS)"
+fi
 echo "=== unit tests"
 UNIT=$(cd "$COMPOSE_DIR" && docker compose exec -T php vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist \
     vendor/beehexacorp/module-mcp-server/Test/Unit 2>&1)

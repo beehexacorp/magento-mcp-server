@@ -8,5 +8,8 @@
         <add id="Beehexa_McpServer::mcp_server" title="MCP Server" translate="title" module="Beehexa_McpServer"
              sortOrder="50" parent="Beehexa_Base::top_level" action="beehexa_mcp/config/index"
              resource="Beehexa_McpServer::config"/>
+        <add id="Beehexa_McpServer::audit_log" title="MCP Audit Log" translate="title" module="Beehexa_McpServer"
+             sortOrder="51" parent="Beehexa_Base::top_level" action="beehexa_mcp/audit/index"
+             resource="Beehexa_McpServer::audit_log"/>
     </menu>
 </config>

@@ -49,6 +49,19 @@
                     <comment>Above this, wrong tokens from that IP get 429 and are no longer written to the audit log. Valid tokens are never blocked. Behind a proxy or CDN, make Magento see the client IP (trusted proxy headers), or all clients share one IP. 0 = no limit.</comment>
                 </field>
             </group>
+            <group id="audit" translate="label" type="text" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Audit Log</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Record Requests</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Who called which tool, when, with which arguments and with what result. See HexaSync &gt; MCP Audit Log.</comment>
+                </field>
+                <field id="retention_days" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Keep for (Days)</label>
+                    <validate>validate-digits</validate>
+                    <comment>Older rows are deleted every night by cron. 0 = keep forever.</comment>
+                </field>
+            </group>
         </section>
     </system>
 </config>

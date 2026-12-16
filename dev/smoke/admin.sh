@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Admin UI checks as a given admin user: HexaSync > MCP Server menu is visible, the page shows the
 # endpoint URL, Create Token issues a token shown once that works against /beehexa-mcp, and Revoke kills it.
-# Usage: dev/smoke/admin.sh <admin_user> <admin_password> [base_url] [new_token_out_file]
+# Usage: [EXPECT_AUDIT=0] dev/smoke/admin.sh <admin_user> <admin_password> [base_url] [new_token_out_file]
+#   EXPECT_AUDIT=0 for a role without Beehexa_McpServer::audit_log: the audit menu/page must be denied.
 #   If new_token_out_file is given, a second (kept) token is created and written there (mode 600).
 set -u
 USER_NAME="$1"; PASS="$2"; BASE="${3:-http://localhost:8090}"; OUT="${4:-}"
@@ -16,6 +17,27 @@ curl -s -c "$JAR" -b "$JAR" -o "$PAGE" "$BASE/admin/"
 curl -s -c "$JAR" -b "$JAR" -L -o "$PAGE" "$BASE/admin/" \
     --data-urlencode "login[username]=$USER_NAME" --data-urlencode "login[password]=$PASS" --data-urlencode "form_key=$(fk)"
 grep -q 'admin__menu' "$PAGE" && pass "logged in as $USER_NAME" || { bad "login as $USER_NAME"; exit 1; }
+
+AUDIT_URL=$(grep -o 'href="[^"]*beehexa_mcp/audit/index[^"]*"' "$PAGE" | head -1 | sed 's/^href="//;s/"$//')
+if [ "${EXPECT_AUDIT:-1}" = 1 ]; then
+    [ -n "$AUDIT_URL" ] && pass "menu link HexaSync > MCP Audit Log visible" || bad "audit menu link missing"
+    curl -s -c "$JAR" -b "$JAR" -o "$PAGE.audit" "$AUDIT_URL"
+    grep -q 'beehexa_mcp_audit_log_listing' "$PAGE.audit" && pass "audit page renders the grid" || bad "audit grid missing"
+    # The grid's own data URL (carries the admin secret key).
+    RENDER=$(grep -o '"update_url":"[^"]*mui[^"]*render[^"]*"' "$PAGE.audit" | head -1 | sed 's/^"update_url":"//;s/"$//;s#\\/#/#g')
+    curl -s -c "$JAR" -b "$JAR" -o "$PAGE.json" -H 'X-Requested-With: XMLHttpRequest' -H 'Accept: application/json' --get "$RENDER" \
+        --data-urlencode "namespace=beehexa_mcp_audit_log_listing" --data-urlencode "isAjax=true" \
+        --data-urlencode "paging[pageSize]=5" --data-urlencode "paging[current]=1" \
+        --data-urlencode "sorting[field]=log_id" --data-urlencode "sorting[direction]=desc" --data-urlencode "form_key=$(fk)"
+    python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); i=d["items"]; assert d["totalRecords"]>0 and i and "outcome" in i[0] and int(i[0]["log_id"])>=int(i[-1]["log_id"])' "$PAGE.json" \
+        && pass "audit grid data loads, newest first" || bad "audit grid data from $RENDER: $(head -c 300 "$PAGE.json" | tr -d "\n")"
+    rm -f "$PAGE.audit" "$PAGE.json"
+else
+    [ -z "$AUDIT_URL" ] && pass "audit menu hidden for this role" || bad "audit menu visible without permission"
+    code=$(curl -s -c "$JAR" -b "$JAR" -o "$PAGE.audit" -w '%{http_code}' "$BASE/admin/beehexa_mcp/audit/index/")
+    grep -q 'beehexa_mcp_audit_log_listing' "$PAGE.audit" && bad "audit page served without permission" || pass "audit page denied (HTTP $code)"
+    rm -f "$PAGE.audit"
+fi
 
 MENU_URL=$(grep -o 'href="[^"]*beehexa_mcp/config/index[^"]*"' "$PAGE" | head -1 | sed 's/^href="//;s/"$//')
 [ -n "$MENU_URL" ] && pass "menu link HexaSync > MCP Server visible" || { bad "menu link missing"; exit 1; }

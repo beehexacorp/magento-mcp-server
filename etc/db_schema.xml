@@ -25,4 +25,31 @@
             <column name="token_hash"/>
         </constraint>
     </table>
+    <!-- One row per authenticated MCP request (and throttled failed logins). Dates are UTC. -->
+    <table name="beehexa_mcp_audit_log" resource="default" engine="innodb" comment="Beehexa MCP Server audit log">
+        <column xsi:type="bigint" name="log_id" unsigned="true" nullable="false" identity="true" comment="Log ID"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Request time (UTC)"/>
+        <column xsi:type="int" name="token_id" unsigned="true" nullable="true" comment="Token ID, null = not authenticated"/>
+        <column xsi:type="varchar" name="token_name" length="100" nullable="true" comment="Token name at request time"/>
+        <column xsi:type="varchar" name="remote_ip" length="45" nullable="false" default="" comment="Client IP"/>
+        <column xsi:type="varchar" name="user_agent" length="255" nullable="true" comment="User-Agent"/>
+        <column xsi:type="varchar" name="rpc_method" length="64" nullable="true" comment="JSON-RPC method"/>
+        <column xsi:type="varchar" name="tool_name" length="64" nullable="true" comment="Tool called"/>
+        <column xsi:type="text" name="arguments" nullable="true" comment="Tool arguments (JSON, truncated)"/>
+        <column xsi:type="varchar" name="outcome" length="20" nullable="false" comment="ok, tool_error, rpc_error, rate_limited, unauthorized"/>
+        <column xsi:type="smallint" name="http_status" unsigned="true" nullable="false" default="0" comment="HTTP status"/>
+        <column xsi:type="varchar" name="error_message" length="255" nullable="true" comment="Error message (truncated)"/>
+        <column xsi:type="int" name="duration_ms" unsigned="true" nullable="false" default="0" comment="Processing time (ms)"/>
+        <column xsi:type="smallint" name="pii_returned" unsigned="true" nullable="false" default="0" comment="Response contained customer personal data"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="log_id"/>
+        </constraint>
+        <index referenceId="BEEHEXA_MCP_AUDIT_LOG_CREATED_AT" indexType="btree">
+            <column name="created_at"/>
+        </index>
+        <index referenceId="BEEHEXA_MCP_AUDIT_LOG_TOKEN_ID_CREATED_AT" indexType="btree">
+            <column name="token_id"/>
+            <column name="created_at"/>
+        </index>
+    </table>
 </schema>

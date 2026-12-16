@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  -->
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <argument name="data" xsi:type="array">
+        <item name="js_config" xsi:type="array">
+            <item name="provider" xsi:type="string">beehexa_mcp_audit_log_listing.beehexa_mcp_audit_log_listing_data_source</item>
+        </item>
+    </argument>
+    <settings>
+        <spinner>beehexa_mcp_audit_log_columns</spinner>
+        <deps>
+            <dep>beehexa_mcp_audit_log_listing.beehexa_mcp_audit_log_listing_data_source</dep>
+        </deps>
+    </settings>
+    <dataSource name="beehexa_mcp_audit_log_listing_data_source" component="Magento_Ui/js/grid/provider">
+        <settings>
+            <storageConfig>
+                <param name="indexField" xsi:type="string">log_id</param>
+            </storageConfig>
+            <updateUrl path="mui/index/render"/>
+        </settings>
+        <aclResource>Beehexa_McpServer::audit_log</aclResource>
+        <dataProvider class="Magento\Framework\View\Element\UiComponent\DataProvider\DataProvider"
+                      name="beehexa_mcp_audit_log_listing_data_source">
+            <settings>
+                <requestFieldName>id</requestFieldName>
+                <primaryFieldName>log_id</primaryFieldName>
+            </settings>
+        </dataProvider>
+    </dataSource>
+    <listingToolbar name="listing_top">
+        <settings>
+            <sticky>true</sticky>
+        </settings>
+        <bookmark name="bookmarks"/>
+        <columnsControls name="columns_controls"/>
+        <filters name="listing_filters"/>
+        <paging name="listing_paging"/>
+    </listingToolbar>
+    <columns name="beehexa_mcp_audit_log_columns">
+        <column name="log_id" sortOrder="10">
+            <settings>
+                <filter>textRange</filter>
+                <label translate="true">ID</label>
+                <sorting>desc</sorting>
+            </settings>
+        </column>
+        <column name="created_at" class="Magento\Ui\Component\Listing\Columns\Date"
+                component="Magento_Ui/js/grid/columns/date" sortOrder="20">
+            <settings>
+                <filter>dateRange</filter>
+                <dataType>date</dataType>
+                <label translate="true">Time</label>
+            </settings>
+        </column>
+        <column name="token_name" sortOrder="30">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Token</label>
+            </settings>
+        </column>
+        <column name="tool_name" sortOrder="40">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Tool</label>
+            </settings>
+        </column>
+        <column name="arguments" sortOrder="50">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Arguments</label>
+                <sortable>false</sortable>
+            </settings>
+        </column>
+        <column name="outcome" component="Magento_Ui/js/grid/columns/select" sortOrder="60">
+            <settings>
+                <options class="Beehexa\McpServer\Model\Config\Source\AuditOutcome"/>
+                <filter>select</filter>
+                <dataType>select</dataType>
+                <label translate="true">Result</label>
+            </settings>
+        </column>
+        <column name="error_message" sortOrder="70">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Error</label>
+                <sortable>false</sortable>
+            </settings>
+        </column>
+        <column name="pii_returned" component="Magento_Ui/js/grid/columns/select" sortOrder="80">
+            <settings>
+                <options class="Magento\Config\Model\Config\Source\Yesno"/>
+                <filter>select</filter>
+                <dataType>select</dataType>
+                <label translate="true">Personal Data</label>
+            </settings>
+        </column>
+        <column name="rpc_method" sortOrder="90">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Method</label>
+                <visible>false</visible>
+            </settings>
+        </column>
+        <column name="http_status" sortOrder="100">
+            <settings>
+                <filter>textRange</filter>
+                <label translate="true">HTTP</label>
+                <visible>false</visible>
+            </settings>
+        </column>
+        <column name="duration_ms" sortOrder="110">
+            <settings>
+                <filter>textRange</filter>
+                <label translate="true">Time (ms)</label>
+            </settings>
+        </column>
+        <column name="remote_ip" sortOrder="120">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">IP</label>
+            </settings>
+        </column>
+        <column name="user_agent" sortOrder="130">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">User Agent</label>
+                <visible>false</visible>
+            </settings>
+        </column>
+        <column name="token_id" sortOrder="140">
+            <settings>
+                <filter>textRange</filter>
+                <label translate="true">Token ID</label>
+                <visible>false</visible>
+            </settings>
+        </column>
+    </columns>
+</listing>
