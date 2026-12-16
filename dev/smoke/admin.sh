@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Admin UI checks as a given admin user: HexaSync > MCP Server menu is visible, the page shows the
-# endpoint URL, and Generate/Regenerate issues a token shown once that works against /beehexa-mcp.
+# endpoint URL, Create Token issues a token shown once that works against /beehexa-mcp, and Revoke kills it.
 # Usage: dev/smoke/admin.sh <admin_user> <admin_password> [base_url] [new_token_out_file]
-#   Regenerates the token! If new_token_out_file is given, the new token is written there (mode 600).
+#   If new_token_out_file is given, a second (kept) token is created and written there (mode 600).
 set -u
 USER_NAME="$1"; PASS="$2"; BASE="${3:-http://localhost:8090}"; OUT="${4:-}"
 JAR=$(mktemp); PAGE=$(mktemp); trap 'rm -f "$JAR" "$PAGE"' EXIT
@@ -24,19 +24,35 @@ curl -s -c "$JAR" -b "$JAR" -o "$PAGE" "$MENU_URL"
 grep -q '/beehexa-mcp</code>' "$PAGE" && pass "page shows endpoint URL" || bad "endpoint URL missing on page"
 grep -q 'beehexa-mcp-token-form' "$PAGE" && pass "page has token form" || bad "token form missing"
 
-ACTION=$(grep -o 'id="beehexa-mcp-token-form" action="[^"]*"' "$PAGE" | sed 's/.*action="//;s/"$//')
-curl -s -c "$JAR" -b "$JAR" -D "$PAGE.hdr" -o "$PAGE" "$ACTION" --data-urlencode "form_key=$(fk)"
-TOKEN=$(grep -o 'id="beehexa-mcp-issued-token" value="bhxmcp_[0-9a-f]*"' "$PAGE" | sed 's/.*value="//;s/"$//')
-[ -n "$TOKEN" ] && pass "regenerate shows the new token once" || { bad "no token in regenerate response"; exit 1; }
+ACTION=$(grep -o 'id="beehexa-mcp-token-form" class="admin__fieldset" action="[^"]*"' "$PAGE" | sed 's/.*action="//;s/"$//')
+create() {  # $1 = name -> prints the raw token from the response page
+    curl -s -c "$JAR" -b "$JAR" -D "$PAGE.hdr" -o "$PAGE" "$ACTION" --data-urlencode "form_key=$(fk)" \
+        --data-urlencode "name=$1" --data-urlencode "expires_days=30"
+    grep -o 'id="beehexa-mcp-issued-token" value="bhxmcp_[0-9a-f]*"' "$PAGE" | sed 's/.*value="//;s/"$//'
+}
+ping_code() { curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $1" -H 'Content-Type: application/json' \
+    -H 'Accept: application/json, text/event-stream' --data '{"jsonrpc":"2.0","id":1,"method":"ping"}' "$BASE/beehexa-mcp"; }
+
+NAME="admin smoke $$"
+TOKEN=$(create "$NAME")
+[ -n "$TOKEN" ] && pass "create shows the new token once" || { bad "no token in create response"; exit 1; }
 grep -qi '^cache-control:.*no-store' "$PAGE.hdr" && pass "token page is no-store" || bad "token page cacheable"
 rm -f "$PAGE.hdr"
 
 curl -s -c "$JAR" -b "$JAR" -o "$PAGE" "$MENU_URL"
 grep -q "$TOKEN" "$PAGE" && bad "token visible again on reload" || pass "token not shown again on reload"
+grep -q "$NAME" "$PAGE" && pass "token listed by name" || bad "token not listed"
 
-code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-    -H 'Accept: application/json, text/event-stream' --data '{"jsonrpc":"2.0","id":1,"method":"ping"}' "$BASE/beehexa-mcp")
-[ "$code" = 200 ] && pass "issued token works on /beehexa-mcp" || bad "issued token rejected (HTTP $code)"
+[ "$(ping_code "$TOKEN")" = 200 ] && pass "issued token works on /beehexa-mcp" || bad "issued token rejected"
 
-if [ -n "$OUT" ]; then (umask 077; printf '%s\n' "$TOKEN" > "$OUT"); fi
+ID=$(python3 -I -c 'import re,sys; h=open(sys.argv[1]).read(); i=h.index(sys.argv[2]); print(re.findall(r"data-token-id=\"(\d+)\"", h[:i])[-1])' "$PAGE" "$NAME")
+REVOKE=$(grep -o 'class="beehexa-mcp-revoke" action="[^"]*"' "$PAGE" | head -1 | sed 's/.*action="//;s/"$//')
+curl -s -c "$JAR" -b "$JAR" -L -o "$PAGE" "$REVOKE" --data-urlencode "form_key=$(fk)" --data-urlencode "id=$ID"
+grep -q 'was revoked' "$PAGE" && pass "revoke confirmed" || bad "no revoke confirmation"
+[ "$(ping_code "$TOKEN")" = 401 ] && pass "revoked token -> 401" || bad "revoked token still works"
+
+if [ -n "$OUT" ]; then
+    KEPT=$(create "admin smoke kept $$")
+    (umask 077; printf '%s\n' "$KEPT" > "$OUT")
+fi
 exit $fail

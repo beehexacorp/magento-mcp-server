@@ -18,6 +18,7 @@ MCP_ORIGIN="${MCP_ORIGIN:-$BASE}" run "$DIR/mcp.sh" "$BASE"
 run "$DIR/enable-flag.sh" "$BASE" "" "$COMPOSE_DIR"   # token via $MCP_TOKEN
 echo "=== tools.py"; EXPECT_TOOLS=find_product,get_inventory,get_order,list_low_stock,list_orders python3 -I "$DIR/tools.py" "$BASE" || rc=1
 run "$DIR/pii.sh" "$BASE" "$COMPOSE_DIR"
+echo "=== platform.py"; python3 -I "$DIR/platform.py" "$BASE" "$COMPOSE_DIR" || rc=1
 echo "=== unit tests"
 (cd "$COMPOSE_DIR" && docker compose exec -T php vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist \
     vendor/beehexacorp/module-mcp-server/Test/Unit 2>&1 | grep -E '^(OK|Tests:|FAILURES|ERRORS)') || rc=1

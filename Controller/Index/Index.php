@@ -7,6 +7,9 @@ declare(strict_types=1);
 namespace Beehexa\McpServer\Controller\Index;
 
 use Beehexa\McpServer\Model\Auth\BearerValidator;
+use Beehexa\McpServer\Model\Auth\RequestContext;
+use Beehexa\McpServer\Model\Auth\Token;
+use Beehexa\McpServer\Model\Auth\TokenRepository;
 use Beehexa\McpServer\Model\Config;
 use Beehexa\McpServer\Model\Http\InvalidBodyException;
 use Beehexa\McpServer\Model\Http\JsonRpcBodyParser;
@@ -44,7 +47,9 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         private readonly ServerFactory $serverFactory,
         private readonly LoggerInterface $logger,
         private readonly BearerValidator $bearerValidator,
-        private readonly Config $config
+        private readonly Config $config,
+        private readonly RequestContext $requestContext,
+        private readonly TokenRepository $tokenRepository
     ) {
     }
 
@@ -60,10 +65,13 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         }
 
         // Authenticate before reading or decoding the body.
-        if (!$this->bearerValidator->fromRequest($this->request)) {
+        $token = $this->bearerValidator->authenticate($this->request);
+        if ($token === null) {
             return $this->jsonRpcError(401, -32001, 'Unauthorized')
                 ->setHeader('WWW-Authenticate', 'Bearer realm="beehexa-mcp"', true);
         }
+        $this->requestContext->setToken($token);
+        $this->touch($token);
 
         $body = (string)$this->request->getContent();
         try {
@@ -82,6 +90,16 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         }
 
         return $this->noCache($this->psr7Bridge->toResult($response));
+    }
+
+    private function touch(Token $token): void
+    {
+        try {
+            $this->tokenRepository->touch($token);
+        } catch (\Throwable $e) {
+            // Bookkeeping only: never fail the request over last_used_at.
+            $this->logger->warning('Beehexa_McpServer: could not record token use', ['exception' => $e]);
+        }
     }
 
     /**

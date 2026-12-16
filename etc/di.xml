@@ -10,7 +10,9 @@
     <type name="Magento\Framework\Console\CommandListInterface">
         <arguments>
             <argument name="commands" xsi:type="array">
-                <item name="beehexa_mcp_token_generate" xsi:type="object">Beehexa\McpServer\Console\Command\GenerateTokenCommand</item>
+                <item name="beehexa_mcp_token_create" xsi:type="object">Beehexa\McpServer\Console\Command\TokenCreateCommand</item>
+                <item name="beehexa_mcp_token_list" xsi:type="object">Beehexa\McpServer\Console\Command\TokenListCommand</item>
+                <item name="beehexa_mcp_token_revoke" xsi:type="object">Beehexa\McpServer\Console\Command\TokenRevokeCommand</item>
             </argument>
         </arguments>
     </type>

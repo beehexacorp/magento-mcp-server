@@ -43,7 +43,7 @@ $primaryUrl = $block->getPrimaryEndpointUrl();
     </div>
 
     <div class="admin__page-section-title">
-        <span class="title"><?= $escaper->escapeHtml(__('Access Token')) ?></span>
+        <span class="title"><?= $escaper->escapeHtml(__('Access Tokens')) ?></span>
     </div>
     <div class="admin__page-section-content">
         <?php if ($issued !== null): ?>
@@ -58,24 +58,86 @@ $primaryUrl = $block->getPrimaryEndpointUrl();
                 'claude mcp add --transport http magento ' . $primaryUrl
                 . ' --header "Authorization: Bearer ' . $issued . '"'
             ) ?></pre>
-        <?php elseif ($block->hasToken()): ?>
-            <p><?= $escaper->escapeHtml(__('A token is set. It is stored as a hash and cannot be shown again.')) ?></p>
-        <?php else: ?>
-            <p><?= $escaper->escapeHtml(__('No token yet: every request is refused (401).')) ?></p>
         <?php endif; ?>
 
-        <form method="post" id="beehexa-mcp-token-form" action="<?= $escaper->escapeUrl($block->getRegenerateUrl()) ?>">
-            <input name="form_key" type="hidden" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
-            <button type="submit" class="action-primary">
-                <span><?= $escaper->escapeHtml($block->hasToken() ? __('Regenerate Token') : __('Generate Token')) ?></span>
-            </button>
-        </form>
-        <?php if ($block->hasToken()): ?>
+        <?php $tokens = $block->getTokens(); ?>
+        <?php if (!$block->hasActiveToken()): ?>
+            <p><?= $escaper->escapeHtml(__('No active token: every request is refused (401).')) ?></p>
+        <?php endif; ?>
+        <?php if ($tokens): ?>
+            <table class="admin__table-secondary" id="beehexa-mcp-tokens">
+                <thead>
+                <tr>
+                    <th><?= $escaper->escapeHtml(__('Name')) ?></th>
+                    <th><?= $escaper->escapeHtml(__('Token')) ?></th>
+                    <th><?= $escaper->escapeHtml(__('Status')) ?></th>
+                    <th><?= $escaper->escapeHtml(__('Restrictions')) ?></th>
+                    <th><?= $escaper->escapeHtml(__('Created')) ?></th>
+                    <th><?= $escaper->escapeHtml(__('Expires')) ?></th>
+                    <th><?= $escaper->escapeHtml(__('Last Used')) ?></th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($tokens as $token): ?>
+                    <?php $status = $block->getStatus($token); ?>
+                    <tr data-token-id="<?= (int)$token->id ?>" data-status="<?= $escaper->escapeHtmlAttr($status) ?>">
+                        <td><?= $escaper->escapeHtml($token->name) ?></td>
+                        <td><code><?= $escaper->escapeHtml($token->hint === '' ? 'bhxmcp_…' : 'bhxmcp_…' . $token->hint) ?></code></td>
+                        <td><?= $escaper->escapeHtml(__(ucfirst($status))) ?></td>
+                        <td><?= $escaper->escapeHtml(implode('; ', $block->getRestrictions($token)) ?: __('None')) ?></td>
+                        <td><?= $escaper->escapeHtml($block->formatUtc($token->createdAt)) ?></td>
+                        <td><?= $escaper->escapeHtml($block->formatUtc($token->expiresAt) ?: __('Never')) ?></td>
+                        <td><?= $escaper->escapeHtml($block->formatUtc($token->lastUsedAt) ?: __('Never')) ?></td>
+                        <td>
+                            <?php if ($status !== 'revoked'): ?>
+                                <form method="post" class="beehexa-mcp-revoke" action="<?= $escaper->escapeUrl($block->getRevokeUrl()) ?>">
+                                    <input name="form_key" type="hidden" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+                                    <input name="id" type="hidden" value="<?= (int)$token->id ?>"/>
+                                    <button type="submit" class="action-secondary"><span><?= $escaper->escapeHtml(__('Revoke')) ?></span></button>
+                                </form>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
             <?= /* @noEscape */ $secureRenderer->renderEventListenerAsTag(
                 'onsubmit',
-                "return confirm('" . $escaper->escapeJs(__('The current token will stop working immediately. Continue?')) . "');",
-                '#beehexa-mcp-token-form'
+                "return confirm('" . $escaper->escapeJs(__('This token will stop working immediately. Continue?')) . "');",
+                '#beehexa-mcp-tokens form.beehexa-mcp-revoke'
             ) ?>
         <?php endif; ?>
+
+        <h3 style="margin-top:2rem"><?= $escaper->escapeHtml(__('Create Token')) ?></h3>
+        <p><?= $escaper->escapeHtml(__('Give each agent or person its own token, so you can revoke one without affecting the others.')) ?></p>
+        <form method="post" id="beehexa-mcp-token-form" class="admin__fieldset" action="<?= $escaper->escapeUrl($block->getCreateUrl()) ?>">
+            <input name="form_key" type="hidden" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+            <div class="admin__field _required">
+                <label class="admin__field-label" for="beehexa-mcp-token-name"><span><?= $escaper->escapeHtml(__('Name')) ?></span></label>
+                <div class="admin__field-control">
+                    <input type="text" class="admin__control-text" id="beehexa-mcp-token-name" name="name" required="required"
+                           maxlength="<?= (int)\Beehexa\McpServer\Model\Auth\TokenRepository::MAX_NAME_LENGTH ?>"
+                           placeholder="<?= $escaper->escapeHtmlAttr(__('e.g. Claude Code - Jane')) ?>"/>
+                </div>
+            </div>
+            <div class="admin__field">
+                <label class="admin__field-label" for="beehexa-mcp-token-expires"><span><?= $escaper->escapeHtml(__('Expires')) ?></span></label>
+                <div class="admin__field-control">
+                    <select class="admin__control-select" id="beehexa-mcp-token-expires" name="expires_days">
+                        <option value=""><?= $escaper->escapeHtml(__('Never')) ?></option>
+                        <?php foreach ($block->getExpiryChoices() as $days): ?>
+                            <option value="<?= (int)$days ?>"><?= $escaper->escapeHtml(__('In %1 days', $days)) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+            <!-- beehexa-mcp:token-options -->
+            <div class="admin__field">
+                <div class="admin__field-control">
+                    <button type="submit" class="action-primary"><span><?= $escaper->escapeHtml(__('Create Token')) ?></span></button>
+                </div>
+            </div>
+        </form>
     </div>
 </section>

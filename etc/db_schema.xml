@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  -->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <!-- Read-only Bearer tokens, one per client. Dates are UTC (datetime, written by the module). -->
+    <table name="beehexa_mcp_token" resource="default" engine="innodb" comment="Beehexa MCP Server access tokens">
+        <column xsi:type="int" name="token_id" unsigned="true" nullable="false" identity="true" comment="Token ID"/>
+        <column xsi:type="varchar" name="name" length="100" nullable="false" comment="Admin label"/>
+        <column xsi:type="varchar" name="token_hash" length="80" nullable="false" comment="sha256:hex of the raw token"/>
+        <column xsi:type="varchar" name="token_hint" length="8" nullable="false" default="" comment="Last chars of the raw token"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Created (UTC)"/>
+        <column xsi:type="datetime" name="expires_at" nullable="true" comment="Expires (UTC), null = never"/>
+        <column xsi:type="datetime" name="last_used_at" nullable="true" comment="Last used (UTC)"/>
+        <column xsi:type="datetime" name="revoked_at" nullable="true" comment="Revoked (UTC)"/>
+        <column xsi:type="text" name="allowed_tools" nullable="true" comment="JSON list of tool names, null = all"/>
+        <column xsi:type="text" name="allowed_websites" nullable="true" comment="JSON list of website codes, null = all"/>
+        <column xsi:type="smallint" name="allow_pii" unsigned="true" nullable="false" default="0" comment="May see customer personal data"/>
+        <column xsi:type="int" name="rate_limit" unsigned="true" nullable="true" comment="Requests per minute, null = global default"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="token_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="BEEHEXA_MCP_TOKEN_TOKEN_HASH">
+            <column name="token_hash"/>
+        </constraint>
+    </table>
+</schema>

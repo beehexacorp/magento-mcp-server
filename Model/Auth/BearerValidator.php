@@ -9,21 +9,21 @@ namespace Beehexa\McpServer\Model\Auth;
 use Magento\Framework\App\Request\Http as HttpRequest;
 
 /**
- * Checks the `Authorization: Bearer <token>` header against the stored token.
+ * Resolves the `Authorization: Bearer <token>` header to an active token.
  */
 class BearerValidator
 {
-    public function __construct(private readonly TokenManager $tokenManager)
+    public function __construct(private readonly TokenRepository $tokens)
     {
     }
 
-    public function fromRequest(HttpRequest $request): bool
+    public function authenticate(HttpRequest $request): ?Token
     {
         $header = $request->getHeader('Authorization');
         if (!is_string($header) || !preg_match('/^\s*Bearer\s+(\S+)\s*$/i', $header, $m)) {
-            return false;
+            return null;
         }
 
-        return $this->tokenManager->verify($m[1]);
+        return $this->tokens->findActiveByRaw($m[1]);
     }
 }

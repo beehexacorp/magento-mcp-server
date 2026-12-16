@@ -7,7 +7,10 @@ declare(strict_types=1);
 namespace Beehexa\McpServer\Block\Adminhtml\Config;
 
 use Beehexa\McpServer\Model\Auth\IssuedTokenHolder;
-use Beehexa\McpServer\Model\Auth\TokenManager;
+use Beehexa\McpServer\Model\Auth\Token;
+use Beehexa\McpServer\Model\Auth\TokenRepository;
+use Beehexa\McpServer\Model\Auth\TokenRequestReader;
+use Beehexa\McpServer\Model\Auth\TokenRestrictions;
 use Beehexa\McpServer\Model\Config;
 use Magento\Backend\Block\Template;
 use Magento\Backend\Block\Template\Context;
@@ -26,8 +29,9 @@ class Endpoint extends Template
     public function __construct(
         Context $context,
         private readonly Config $config,
-        private readonly TokenManager $tokenManager,
+        private readonly TokenRepository $tokenRepository,
         private readonly IssuedTokenHolder $issuedTokenHolder,
+        private readonly TokenRestrictions $restrictions,
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -38,9 +42,57 @@ class Endpoint extends Template
         return $this->config->isEnabled();
     }
 
-    public function hasToken(): bool
+    public function hasActiveToken(): bool
     {
-        return $this->tokenManager->hasToken();
+        return $this->tokenRepository->hasActiveToken();
+    }
+
+    /**
+     * @return list<Token>
+     */
+    public function getTokens(): array
+    {
+        return $this->tokenRepository->getList();
+    }
+
+    /**
+     * @return 'active'|'revoked'|'expired'
+     */
+    public function getStatus(Token $token): string
+    {
+        return $token->status(time());
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function getExpiryChoices(): array
+    {
+        return TokenRequestReader::EXPIRY_CHOICES;
+    }
+
+    /** UTC datetime from the token table → admin locale and timezone. */
+    public function formatUtc(?string $utc): string
+    {
+        if ($utc === null) {
+            return '';
+        }
+
+        return $this->_localeDate->formatDateTime(
+            new \DateTime($utc, new \DateTimeZone('UTC')),
+            \IntlDateFormatter::MEDIUM,
+            \IntlDateFormatter::SHORT
+        );
+    }
+
+    /**
+     * Human summary of a token's restrictions.
+     *
+     * @return list<string>
+     */
+    public function getRestrictions(Token $token): array
+    {
+        return $this->restrictions->describe($token);
     }
 
     /** Raw token, only right after generation in this same request. */
@@ -70,9 +122,14 @@ class Endpoint extends Template
         return (string)(array_key_first($this->getEndpointUrls()) ?? '');
     }
 
-    public function getRegenerateUrl(): string
+    public function getCreateUrl(): string
     {
-        return $this->getUrl('beehexa_mcp/token/regenerate');
+        return $this->getUrl('beehexa_mcp/token/create');
+    }
+
+    public function getRevokeUrl(): string
+    {
+        return $this->getUrl('beehexa_mcp/token/revoke');
     }
 
     public function getConfigUrl(): string
