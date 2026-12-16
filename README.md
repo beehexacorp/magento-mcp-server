@@ -62,7 +62,7 @@ Notes:
 
 ## Tools
 
-Every tool advertises `readOnlyHint: true`. No tool writes.
+Five tools; every one advertises `readOnlyHint: true`. No tool writes.
 
 | Tool | Arguments | Returns |
 |---|---|---|
@@ -70,6 +70,7 @@ Every tool advertises `readOnlyHint: true`. No tool writes.
 | `find_product` | `query`, `by?` = `auto` \| `sku` \| `name`, `page?`, `page_size?` (≤ 100) | `auto`: exact SKU if one exists, else name contains. Returns id, sku, name, type, status, visibility, price. |
 | `get_order` | `increment_id` **or** `entity_id`, `store?` | Status, totals, line items, dates in UTC and store-local. `increment_id` is unique per store view only; without `store`, every match comes back with its `store_code`. |
 | `list_orders` | `status?`, `date_from?`, `date_to?` (YYYY-MM-DD, store-local, inclusive), `store?`, `page?`, `page_size?` (≤ 100) | Order summaries, newest first. No dates = last 7 days. At most 90 days per call. The timezone used is echoed back. |
+| `list_low_stock` | `limit?` (default 10, ≤ 100), `website?`, `max_qty?` | The lowest-stock products across the catalog, lowest first ("10 items with the smallest salable qty"). With MSI: salable qty per stock (on hand + reservations − out-of-stock threshold), ranked in one query per stock and re-checked with Magento's `GetProductSalableQty`. Without MSI: stock item qty. Composite, Manage Stock = No and disabled products are not ranked. |
 
 Limits are enforced: `page_size > 100` is rejected by the input schema (JSON-RPC `-32602`, which names the limit),
 and a range over 90 days is a tool error. Unknown SKUs, orders and store codes return a clean tool error, never a 500.
@@ -114,7 +115,7 @@ suits PHP-FPM.
 ```text
 Controller/Index/Index.php       POST /beehexa-mcp: enable gate → auth → body checks → MCP transport
 Model/Mcp/ServerFactory.php      mcp/sdk server + transport; tools injected via etc/di.xml
-Model/Tool/*                     the four tools (ToolInterface)
+Model/Tool/*                     the five tools (ToolInterface)
 Model/Output/OrderMapper.php     order allowlist (+ PII fields when enabled)
 Model/Input/DateRange.php        store-local dates → UTC [from, to)
 Model/Auth/*                     token manager, Bearer validator
@@ -127,12 +128,13 @@ Add a tool: implement `Model/Tool/ToolInterface` with a public `execute(...)` wh
 schema, throw `Mcp\Server\Exception\ToolCallException` for errors the agent should see, and register the class in
 `etc/di.xml` under `ServerFactory`'s `tools` argument.
 
-Tests, from the Magento root of a dev store with sample data (the fixtures refuse to run unless
-`system/smtp/disable = 1`):
+Tests, from the Magento root of a dev store with sample data (the order fixture refuses to run unless
+`system/smtp/disable = 1`; the stock fixture changes the stock of 13 sample SKUs):
 
 ```bash
 vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist vendor/beehexacorp/module-mcp-server/Test/Unit
 php vendor/beehexacorp/module-mcp-server/dev/fixtures/orders.php    # known orders, re-dated to "now"
+php vendor/beehexacorp/module-mcp-server/dev/fixtures/stock.php     # known low stock levels + a reservation
 
 # from the module repo, against the running store:
 MCP_TOKEN=<token> dev/smoke/all.sh http://localhost:8090 <docker-compose-dir>

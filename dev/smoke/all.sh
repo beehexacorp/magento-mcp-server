@@ -10,12 +10,13 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 rc=0
 run() { echo "=== $(basename "$1")"; "$@" || rc=1; }  # never echo args: they may hold the token
 
-(cd "$COMPOSE_DIR" && docker compose exec -T php php dev-modules/magento-mcp-server/dev/fixtures/orders.php >/dev/null) \
+(cd "$COMPOSE_DIR" && docker compose exec -T php php dev-modules/magento-mcp-server/dev/fixtures/orders.php >/dev/null \
+    && docker compose exec -T php php dev-modules/magento-mcp-server/dev/fixtures/stock.php >/dev/null) \
     || { echo "fixture failed"; exit 1; }
 run "$DIR/endpoint.sh" "$BASE"
 MCP_ORIGIN="${MCP_ORIGIN:-$BASE}" run "$DIR/mcp.sh" "$BASE"
 run "$DIR/enable-flag.sh" "$BASE" "" "$COMPOSE_DIR"   # token via $MCP_TOKEN
-echo "=== tools.py"; EXPECT_TOOLS=find_product,get_inventory,get_order,list_orders python3 -I "$DIR/tools.py" "$BASE" || rc=1
+echo "=== tools.py"; EXPECT_TOOLS=find_product,get_inventory,get_order,list_low_stock,list_orders python3 -I "$DIR/tools.py" "$BASE" || rc=1
 run "$DIR/pii.sh" "$BASE" "$COMPOSE_DIR"
 echo "=== unit tests"
 (cd "$COMPOSE_DIR" && docker compose exec -T php vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist \

@@ -21,6 +21,7 @@
                 <item name="find_product" xsi:type="object">Beehexa\McpServer\Model\Tool\FindProduct</item>
                 <item name="get_order" xsi:type="object">Beehexa\McpServer\Model\Tool\GetOrder</item>
                 <item name="list_orders" xsi:type="object">Beehexa\McpServer\Model\Tool\ListOrders</item>
+                <item name="list_low_stock" xsi:type="object">Beehexa\McpServer\Model\Tool\ListLowStock</item>
             </argument>
         </arguments>
     </type>

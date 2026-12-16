@@ -192,4 +192,27 @@ if "list_orders" in names:
     keys = set().union(*(o.keys() for o in listed({})[0]["orders"]))
     check("list_orders rows are the summary allowlist", "items" not in keys and "customer_email" not in keys, keys)
 
+# --- list_low_stock -----------------------------------------------------------------------------
+if "list_low_stock" in names:
+    STOCK = os.environ.get("FIXTURE_STOCK", "/srv/magento/magento2-mcp-dev/var/mcp-fixture-stock.json")
+    st = json.load(open(STOCK))
+    expected = [(e["sku"], e["salable_qty"]) for e in st["expected_lowest_10"]]
+    res, sc = result("list_low_stock", {})
+    got = sc and [(i["sku"], i["salable_qty"]) for i in sc["items"]]
+    check("list_low_stock default -> the fixture's 10 lowest salable qty, in order (reservation counted)",
+          sc and sc["msi"] is True and got == expected, got)
+    skus = {i["sku"] for i in sc["items"]} if sc else set()
+    check("list_low_stock excludes disabled, unmanaged, composite and the 11th",
+          sc and not skus & {st["disabled"], st["unmanaged"], st["eleventh"], "24-WG080", "24-WG085_Group", "MH01"}, skus)
+    res, sc = result("list_low_stock", {"limit": 50, "max_qty": 2})
+    check("list_low_stock max_qty=2 -> exactly the items at or below 2",
+          sc and [(i["sku"], i["salable_qty"]) for i in sc["items"]] == expected[:3], sc and sc["items"])
+    res, sc = result("list_low_stock", {"limit": 3, "website": "base"})
+    check("list_low_stock limit=3 website=base -> 3 items on Default Stock",
+          sc and len(sc["items"]) == 3 and all(i["websites"] == ["base"] for i in sc["items"]), sc)
+    res, err = result("list_low_stock", {"limit": 101})
+    check("list_low_stock limit 101 -> invalid-params error naming 100", res is None and "100" in err["message"], err)
+    res, sc = result("list_low_stock", {"website": "nope"})
+    check("list_low_stock unknown website -> isError", res and res.get("isError") is True, res)
+
 sys.exit(1 if failures else 0)
