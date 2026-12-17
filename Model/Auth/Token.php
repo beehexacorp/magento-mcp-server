@@ -60,6 +60,32 @@ final class Token
         );
     }
 
+    /**
+     * The same token with tool / personal-data / scope restrictions replaced (per-request evaluation).
+     *
+     * @param list<string> $allowedTools
+     * @param list<string> $scopes
+     */
+    public function withRestrictions(array $allowedTools, bool $allowPii, array $scopes): self
+    {
+        return new self(
+            $this->id,
+            $this->name,
+            $this->hint,
+            $this->createdAt,
+            $this->expiresAt,
+            $this->lastUsedAt,
+            $this->revokedAt,
+            $allowedTools,
+            $this->allowedWebsites,
+            $allowPii,
+            $this->rateLimit,
+            $this->kind,
+            $this->grantId,
+            $scopes
+        );
+    }
+
     public function isOAuth(): bool
     {
         return $this->kind === self::KIND_OAUTH;

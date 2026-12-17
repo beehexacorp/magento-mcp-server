@@ -268,9 +268,25 @@ def flow_section():
           status == 400 and mcp(t2["access_token"], "ping")[0] == 401
           and token_request({"grant_type": "refresh_token", "refresh_token": t2["refresh_token"], "client_id": client_id})[0] == 400, (status, t3))
 
-    params, verifier, _ = consent_flow(client_id, "orders:read offline_access", user, password)
+    params, verifier, _ = consent_flow(client_id, "orders:read inventory:read offline_access", user, password)
     status, t = token_request({"grant_type": "authorization_code", "code": params["code"], "code_verifier": verifier, "redirect_uri": REDIRECT, "client_id": client_id})
     check("new connection works", status == 200 and mcp(t["access_token"], "ping")[0] == 200, (status, t))
+    status, r = mcp(t["access_token"], "tools/list")
+    meta = {x["name"]: x.get("_meta", {}).get("securitySchemes") for x in r["result"]["tools"]} if status == 200 else {}
+    check("tools/list carries _meta.securitySchemes with the tool's scope",
+          meta.get("get_order") == [{"type": "oauth2", "scopes": ["orders:read"]}], meta)
+    # Store policy is part of every request's permission: drop orders:read and the same token loses those tools now.
+    magento("config:set", "beehexa_mcp/oauth/max_scopes", "inventory:read")
+    magento("cache:clean", "config")
+    try:
+        status, r = mcp(t["access_token"], "tools/list")
+        names = sorted(x["name"] for x in r["result"]["tools"]) if status == 200 else None
+        check("store policy change applies to a live access token at once", names == ["get_inventory", "list_low_stock"], names)
+    finally:
+        magento("config:set", "beehexa_mcp/oauth/max_scopes", "catalog:read,inventory:read,orders:read,invoices:read,shipments:read,creditmemos:read,customers:pii")
+        magento("cache:clean", "config")
+    status, r = mcp(t["access_token"], "tools/list")
+    check("…and comes back when the policy is restored", status == 200 and len(r["result"]["tools"]) == 4, status)
     status, _, _ = http("POST", "/beehexa-mcp/oauth/revoke", data=urllib.parse.urlencode({"token": t["refresh_token"]}).encode(),
                         headers={"Content-Type": "application/x-www-form-urlencoded"})
     check("revoke endpoint -> 200 and the access token dies", status == 200 and mcp(t["access_token"], "ping")[0] == 401)

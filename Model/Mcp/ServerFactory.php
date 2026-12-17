@@ -7,6 +7,8 @@ declare(strict_types=1);
 namespace Beehexa\McpServer\Model\Mcp;
 
 use Beehexa\McpServer\Model\Auth\RequestContext;
+use Beehexa\McpServer\Model\Config;
+use Beehexa\McpServer\Model\OAuth\Scope;
 use Beehexa\McpServer\Model\Tool\ToolPool;
 use GuzzleHttp\Psr7\HttpFactory;
 use Mcp\Schema\ToolAnnotations;
@@ -43,7 +45,8 @@ class ServerFactory
         private readonly AllowedHostsProvider $allowedHosts,
         private readonly LoggerInterface $logger,
         private readonly ToolPool $toolPool,
-        private readonly RequestContext $requestContext
+        private readonly RequestContext $requestContext,
+        private readonly Config $config
     ) {
     }
 
@@ -89,14 +92,18 @@ class ServerFactory
 
         // Only the tools this request may use are registered: the rest are absent from tools/list and
         // calling one is "tool not found".
+        $oauth = $this->config->isOAuthEnabled();
         foreach ($this->toolPool->forToken($this->requestContext->getToken()) as $tool) {
+            $scope = Scope::forTool($tool->getName());
             $builder->addTool(
                 [$tool, 'execute'],
                 $tool->getName(),
                 $tool->getTitle(),
                 $tool->getDescription(),
                 $annotations,
-                $tool->getInputSchema()
+                $tool->getInputSchema(),
+                // Connectors (ChatGPT reads this) learn which scope each tool needs.
+                meta: $oauth && $scope !== null ? ['securitySchemes' => [['type' => 'oauth2', 'scopes' => [$scope]]]] : null
             );
         }
     }

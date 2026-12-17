@@ -19,6 +19,7 @@ use Beehexa\McpServer\Model\Http\RateLimiter;
 use Beehexa\McpServer\Model\Mcp\ServerFactory;
 use Beehexa\McpServer\Model\OAuth\Issuer;
 use Beehexa\McpServer\Model\OAuth\Metadata;
+use Beehexa\McpServer\Model\OAuth\RequestAuthorizer;
 use Beehexa\McpServer\Model\Privacy\PiiPolicy;
 use Beehexa\McpServer\Model\Scope\ScopeGuard;
 use Magento\Framework\App\Action\HttpDeleteActionInterface;
@@ -66,7 +67,8 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         private readonly PiiPolicy $piiPolicy,
         private readonly ScopeGuard $scopeGuard,
         private readonly Issuer $issuer,
-        private readonly Metadata $metadata
+        private readonly Metadata $metadata,
+        private readonly RequestAuthorizer $requestAuthorizer
     ) {
     }
 
@@ -97,6 +99,14 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
 
             return $this->jsonRpcError(401, -32001, 'Unauthorized')
                 ->setHeader('WWW-Authenticate', $this->wwwAuthenticate(), true);
+        }
+        // OAuth access tokens are re-checked against the connection, the admin account and its ACL right now.
+        $token = $this->requestAuthorizer->apply($token);
+        if ($token === null) {
+            $this->auditLogger->unauthorized($ip, $userAgent, 401, $startedAt);
+
+            return $this->jsonRpcError(401, -32001, 'Unauthorized')
+                ->setHeader('WWW-Authenticate', $this->wwwAuthenticate('invalid_token', 'The connection was revoked or the account may no longer connect.'), true);
         }
         $this->requestContext->setToken($token);
         $this->scopeGuard->alignCurrentStore();
@@ -149,18 +159,20 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
      * With connectors enabled, the challenge points OAuth clients at the resource metadata (the MCP
      * spec's discovery entry point) and names the scopes; otherwise a plain Bearer challenge.
      */
-    private function wwwAuthenticate(): string
+    private function wwwAuthenticate(?string $error = null, ?string $description = null): string
     {
         $issuer = $this->config->isOAuthEnabled() ? $this->issuer->fromRequest($this->request) : null;
-        if ($issuer === null) {
-            return 'Bearer realm="beehexa-mcp"';
+        $parts = ['realm="beehexa-mcp"'];
+        if ($issuer !== null) {
+            $parts[] = 'resource_metadata="' . Issuer::resourceMetadataUrl($issuer) . '"';
+            $parts[] = 'scope="' . implode(' ', $this->metadata->scopesSupported()) . '"';
+        }
+        if ($error !== null) {
+            $parts[] = 'error="' . $error . '"';
+            $parts[] = 'error_description="' . str_replace('"', "'", (string)$description) . '"';
         }
 
-        return sprintf(
-            'Bearer realm="beehexa-mcp", resource_metadata="%s", scope="%s"',
-            Issuer::resourceMetadataUrl($issuer),
-            implode(' ', $this->metadata->scopesSupported())
-        );
+        return 'Bearer ' . implode(', ', $parts);
     }
 
     /**
