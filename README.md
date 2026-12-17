@@ -62,6 +62,38 @@ Notes:
        --header "Authorization: Bearer <token>" --method tools/list
    ```
 
+## Connectors (claude.ai, Claude Desktop, ChatGPT)
+
+Staff can add the store to an AI app as a *custom connector* without handling tokens:
+
+1. Admin: `Stores > Configuration > Beehexa > MCP Server > Connectors (OAuth) > Enable Connectors = Yes`. Review
+   *Allowed Apps* (Claude, ChatGPT, Claude Code by default) and *Data Connectors May Read*. Give the roles that may
+   connect the ACL **Connect AI apps (OAuth consent)**. Then press **Check connector setup** on
+   `HexaSync > MCP Server`: it fetches the store's own discovery URLs and tells you if the web server swallows
+   `/.well-known/` (common with certificate tooling) or a CDN alters the 401 challenge.
+2. Staff: in the AI app, add a custom connector with the endpoint URL (`https://<your-store>/beehexa-mcp`). The
+   browser opens the Magento admin login (with 2FA if enabled), then a consent page listing what the app asked for.
+   They untick what they don't want to share, pick websites, and press **Allow**.
+3. `HexaSync > MCP Connections` lists every connection (who, which app, what, when) with **Revoke**.
+
+What a connection may read is the intersection of three things: the store's *Data Connectors May Read*, the
+person's admin role (each scope maps to one Magento ACL "view" permission: orders need *Sales > Operations >
+Orders > Actions > View*, invoices *Invoices*, shipments *Shipments*, credit memos *Credit Memos*, products and
+stock *Catalog > Products*, personal data *Customers > All Customers* plus the store's personal-data switch), and
+what they chose at consent. This is re-evaluated on every request, so a role change or a deactivated account cuts
+the connection at once.
+
+Protocol: OAuth 2.1 authorization code + PKCE (S256), discovery via `/.well-known/oauth-protected-resource[/beehexa-mcp]`
+and `/.well-known/oauth-authorization-server` (one issuer per store domain), dynamic client registration (RFC 7591)
+and client-id metadata documents, `iss` in authorization responses (RFC 9207), `resource` (RFC 8707), one-hour
+access tokens, rotating refresh tokens (reuse revokes the connection; lifetime *Connection Lifetime*), RFC 7009
+revocation. Scopes: `catalog:read`, `inventory:read`, `orders:read`, `invoices:read`, `shipments:read`,
+`creditmemos:read`, `customers:pii`, `offline_access`. Connectors only ever get read access.
+
+Troubleshooting: "Couldn't reach the MCP server" in claude.ai usually means the discovery URLs are not served
+(run *Check connector setup*), the store is not reachable from the app's servers (firewall / WAF / IP allowlist),
+or the admin login happens on a different domain that the browser blocks.
+
 ## Tokens
 
 Every client gets its own token. Each token has:
@@ -124,7 +156,9 @@ and a range over 90 days is a tool error. Unknown SKUs, orders and store codes r
 - **Request handling:** request bodies are capped at 256 KiB. `GET`/`DELETE` → 405. Responses are `no-store` and
   never full-page cached. No PHP session is started for the endpoint.
 - ACL (under `Beehexa_Base::hexasync`, which this module declares): `Beehexa_McpServer::config` protects the MCP
-  Server page (tokens) and the configuration section; `Beehexa_McpServer::audit_log` protects the audit log.
+  Server page (tokens) and the configuration section; `Beehexa_McpServer::audit_log` the audit log;
+  `Beehexa_McpServer::connect` lets a role connect AI apps; `Beehexa_McpServer::connections` lets a role see and
+  revoke every connection.
 
 ## Protocol
 
@@ -149,7 +183,14 @@ suits PHP-FPM.
 | `beehexa_mcp/audit/enabled` | `1` | Record requests in the audit log |
 | `beehexa_mcp/audit/retention_days` | `90` | Days to keep audit rows; `0` = forever |
 
-Tokens live in table `beehexa_mcp_token`, the audit log in `beehexa_mcp_audit_log`.
+| `beehexa_mcp/oauth/enabled` | `0` | Connectors (OAuth) on/off |
+| `beehexa_mcp/oauth/apps` | `claude,chatgpt,claude_code` | Apps allowed to connect |
+| `beehexa_mcp/oauth/allow_other_apps` | `0` | Let unknown OAuth clients ask for access |
+| `beehexa_mcp/oauth/max_scopes` | all read scopes | The most a connection may be granted |
+| `beehexa_mcp/oauth/refresh_token_days` | `30` | Connection lifetime without re-login |
+
+Tokens (admin-issued and OAuth access tokens) live in table `beehexa_mcp_token`, the audit log in
+`beehexa_mcp_audit_log`, connectors in `beehexa_mcp_oauth_client` / `_request` / `_grant` / `_refresh`.
 
 ## Development
 
@@ -164,6 +205,9 @@ Model/Scope/ScopeGuard.php       websites / store views a token may read
 Model/Privacy/PiiPolicy.php      store switch AND token permission
 Model/Http/RateLimiter.php       per-minute counters in the Magento cache
 Model/Audit/AuditLogger.php      audit rows; Cron/CleanAuditLog.php removes old ones
+Model/OAuth/*                    scopes, issuer/metadata, clients (DCR, CIMD), requests, grants, refresh tokens,
+                                 per-request authorization; Controller/Oauth/* the endpoints;
+                                 Controller/Adminhtml/Oauth/Consent.php + Observer/Adminhtml/ResumeConsent.php the consent page
 Model/Output/OrderMapper.php     order allowlist (+ PII fields when allowed)
 Model/Input/DateRange.php        store-local dates → UTC [from, to)
 dev/fixtures/                    restricted admin role; known orders, stock, a second website; SQL helper
@@ -189,6 +233,7 @@ php vendor/beehexacorp/module-mcp-server/dev/fixtures/websites.php  # website mc
 
 # from the module repo, against the running store:
 MCP_TOKEN=<token> dev/smoke/all.sh http://localhost:8090 <docker-compose-dir>
+# connectors only (enables them for the run): python3 -I dev/smoke/oauth.py http://localhost:8090 <docker-compose-dir>
 ```
 
 When developing with a Composer **path** repository, keep the module **inside** the Magento root (e.g.
