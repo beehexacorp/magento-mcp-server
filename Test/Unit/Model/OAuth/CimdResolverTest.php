@@ -108,6 +108,21 @@ class CimdResolverTest extends TestCase
         ];
     }
 
+    public function testRefusalIsRememberedWithoutRefetching(): void
+    {
+        $resolver = $this->resolver(['10.0.0.5'], 200, $this->doc());
+        foreach ([1, 2] as $attempt) {
+            try {
+                $resolver->resolve(self::ID);
+                $this->fail('accepted');
+            } catch (CimdException $e) {
+                $this->assertStringContainsString('private', $e->getMessage());
+            }
+        }
+        $this->assertSame([], $this->fetched, 'private IP is refused before any fetch');
+        $this->assertCount(1, array_filter(array_keys($this->cache), static fn (string $k): bool => str_starts_with($k, 'BEEHEXA_MCP_CIMD_')));
+    }
+
     public function testPublicIpHelper(): void
     {
         foreach (['8.8.8.8', '2606:4700::1', '104.18.0.1'] as $ip) {

@@ -20,6 +20,8 @@ class CimdResolver
     public const MAX_BYTES = 16384;
     public const TIMEOUT = 5;
     public const CACHE_TTL = 86400;
+    /** A refused document is remembered this long, so a bad client id cannot make the store re-fetch it on every request. */
+    public const NEGATIVE_TTL = 300;
     private const CACHE_PREFIX = 'BEEHEXA_MCP_CIMD_';
 
     /** @var \Closure(string): list<string> host → IP addresses */
@@ -50,20 +52,29 @@ class CimdResolver
      */
     public function resolve(string $clientId): Client
     {
-        $cached = $this->cache->load(self::CACHE_PREFIX . sha1($clientId));
+        $key = self::CACHE_PREFIX . sha1($clientId);
+        $cached = $this->cache->load($key);
         if (is_string($cached) && $cached !== '') {
             $row = json_decode($cached, true);
+            if (is_array($row) && isset($row['error'])) {
+                throw new CimdException((string)$row['error']);
+            }
             if (is_array($row)) {
                 return Client::fromRow($row);
             }
         }
 
-        $client = $this->fetchClient($clientId);
+        try {
+            $client = $this->fetchClient($clientId);
+        } catch (CimdException $e) {
+            $this->cache->save(json_encode(['error' => $e->getMessage()], JSON_THROW_ON_ERROR), $key, [], self::NEGATIVE_TTL);
+            throw $e;
+        }
         $this->cache->save(json_encode([
             'client_id' => $client->clientId, 'kind' => $client->kind, 'app' => $client->app,
             'client_name' => $client->name, 'redirect_uris' => json_encode($client->redirectUris),
             'created_at' => $client->createdAt, 'last_used_at' => null,
-        ], JSON_THROW_ON_ERROR), self::CACHE_PREFIX . sha1($clientId), [], self::CACHE_TTL);
+        ], JSON_THROW_ON_ERROR), $key, [], self::CACHE_TTL);
 
         return $client;
     }
@@ -188,7 +199,7 @@ class CimdResolver
             CURLOPT_MAXFILESIZE => self::MAX_BYTES,
             CURLOPT_HTTPHEADER => ['Accept: application/json', 'User-Agent: beehexa-magento-mcp'],
             // Pin the addresses that passed the public-IP check (defeats DNS rebinding between check and fetch).
-            CURLOPT_RESOLVE => [$host . ':443:' . implode(',', $ips)],
+            CURLOPT_RESOLVE => [$host . ':443:' . implode(',', array_map(static fn (string $ip): string => str_contains($ip, ':') ? "[$ip]" : $ip, $ips))],
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
         ]);

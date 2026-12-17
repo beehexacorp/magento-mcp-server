@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Controller\Oauth;
 
+use Beehexa\McpServer\Model\Http\RateLimiter;
 use Beehexa\McpServer\Model\OAuth\AppMatcher;
 use Beehexa\McpServer\Model\OAuth\AuthRequestRepository;
 use Beehexa\McpServer\Model\OAuth\CimdException;
@@ -20,6 +21,7 @@ use Magento\Backend\Model\UrlInterface as BackendUrl;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\Controller\Result\Raw;
 use Magento\Framework\Controller\ResultInterface;
+use Magento\Framework\HTTP\PhpEnvironment\RemoteAddress;
 
 /**
  * GET /beehexa-mcp/oauth/authorize — validates the request, stores it, and sends the browser to the
@@ -31,6 +33,9 @@ use Magento\Framework\Controller\ResultInterface;
 class Authorize extends AbstractOAuth implements HttpGetActionInterface
 {
     private const MAX_STATE = 1024;
+    private const PER_MINUTE = 20;
+    /** Ties the consent page to the browser that started here (cookie; see Consent). */
+    public const BROWSER_COOKIE = 'bhx_mcp_oauth';
 
     public function __construct(
         Context $context,
@@ -39,7 +44,9 @@ class Authorize extends AbstractOAuth implements HttpGetActionInterface
         private readonly AppMatcher $appMatcher,
         private readonly Metadata $metadata,
         private readonly AuthRequestRepository $requests,
-        private readonly BackendUrl $backendUrl
+        private readonly BackendUrl $backendUrl,
+        private readonly RateLimiter $rateLimiter,
+        private readonly RemoteAddress $remoteAddress
     ) {
         parent::__construct($context);
     }
@@ -50,6 +57,10 @@ class Authorize extends AbstractOAuth implements HttpGetActionInterface
             return $denied;
         }
         $issuer = (string)$this->issuerUrl;
+        $ip = (string)$this->remoteAddress->getRemoteAddress() ?: 'unknown';
+        if ($this->rateLimiter->hit('oauth_authorize:' . $ip, self::PER_MINUTE) > 0) {
+            return $this->errorPage('Too many connection attempts; retry in a minute.');
+        }
         $p = fn (string $name): ?string => is_string($v = $this->request->getParam($name)) && $v !== '' ? $v : null;
 
         // 1. Client and redirect URI: must be right before anything is sent back to them.
@@ -91,12 +102,22 @@ class Authorize extends AbstractOAuth implements HttpGetActionInterface
             $scopes = $supported; // nothing asked = everything offered; the person trims at consent
         }
 
-        $request = $this->requests->create($issuer, $client, $redirectUri, $scopes, $state, $challenge);
+        $browserSecret = bin2hex(random_bytes(16));
+        $request = $this->requests->create($issuer, $client, $redirectUri, $scopes, $state, $challenge, $browserSecret);
         $this->clients->touch($client);
 
         $consent = $this->backendUrl->getUrl('beehexa_mcp/oauth/consent', ['request' => $request->id, '_nosecret' => true]);
+        $result = $this->context->rawFactory->create()->setHttpResponseCode(302)->setHeader('Location', $consent, true)->setContents('');
+        // Same-site cookie on the store host: the consent page checks it to tell "I started this" from a pasted link.
+        $result->setHeader('Set-Cookie', sprintf(
+            '%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Lax%s',
+            self::BROWSER_COOKIE,
+            $request->id . '.' . $browserSecret,
+            AuthRequestRepository::REQUEST_TTL,
+            str_starts_with($issuer, 'https://') ? '; Secure' : ''
+        ), true);
 
-        return $this->noCache($this->context->rawFactory->create()->setHttpResponseCode(302)->setHeader('Location', $consent, true)->setContents(''));
+        return $this->noCache($result);
     }
 
     private function client(string $clientId): ?Client
@@ -105,6 +126,10 @@ class Authorize extends AbstractOAuth implements HttpGetActionInterface
             return null;
         }
         if (CimdResolver::looksLikeUrl($clientId)) {
+            // Only fetch documents that could be accepted: Claude Code's, or any when the store allows other apps.
+            if ($clientId !== AppMatcher::CLAUDE_CODE_CIMD && !$this->appMatcher->isAllowed(AppMatcher::OTHER)) {
+                return null;
+            }
             try {
                 $client = $this->cimd->resolve($clientId);
             } catch (CimdException $e) {

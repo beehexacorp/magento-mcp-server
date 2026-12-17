@@ -118,6 +118,9 @@ def register_section():
     check("DCR: ChatGPT callback-id redirect accepted", status == 201, (status, r))
     status, r = register({"redirect_uris": ["https://evil.example/callback"]})
     check("DCR: unknown app refused (invalid_redirect_uri)", status == 400 and r.get("error") == "invalid_redirect_uri", (status, r))
+    b = Browser()
+    st, body, h = b.go(BASE + "/beehexa-mcp/oauth/authorize?" + urllib.parse.urlencode({"client_id": "https://evil.example/client.json", "response_type": "code"}))
+    check("authorize: CIMD client id of an unknown app is refused without fetching", st == 400 and "Unknown client" in body, (st, body[:200]))
     status, r = register({"redirect_uris": ["https://claude.ai/api/mcp/auth_callback"], "token_endpoint_auth_method": "client_secret_post"})
     check("DCR: confidential client refused", status == 400 and r.get("error") == "invalid_client_metadata", (status, r))
     status, r = register("not an object")
@@ -215,6 +218,16 @@ def consent_flow(client_id, scope, user, password, allow=True, untick=()):
     check("authorize -> 302 to the admin consent page", status == 302 and "/beehexa_mcp/oauth/consent/request/" in consent_url, (status, consent_url, body[:200]))
     if not consent_url:
         raise RuntimeError("no consent redirect; cannot continue the flow")
+    # A pasted link in another browser (no cookie from authorize) must warn. Done first: Magento's default
+    # "no account sharing" logs the earlier admin session out when the same user logs in elsewhere.
+    other = Browser()
+    st2, body2, h2 = other.go(consent_url)
+    st2, body2, h2 = other.go(consent_url, urllib.parse.urlencode({"login[username]": user, "login[password]": password, "form_key": form_key(body2)}).encode())
+    hops = 0
+    while st2 in (301, 302) and hops < 4:
+        st2, body2, h2 = other.go(h2["Location"])
+        hops += 1
+    check("a pasted consent link in another browser shows the 'not started here' warning", st2 == 200 and "not started in this browser" in body2, (st2, body2[:300]))
     status, body, headers = b.go(consent_url)
     check("consent page while logged out shows the admin login form", status == 200 and 'login[username]' in body, (status, body[:200]))
     status, body, headers = b.go(consent_url, urllib.parse.urlencode({"login[username]": user, "login[password]": password, "form_key": form_key(body)}).encode())
@@ -224,6 +237,7 @@ def consent_flow(client_id, scope, user, password, allow=True, untick=()):
         status, body, headers = b.go(headers["Location"])
         hops += 1
     check("after login we land on the consent page (via the dashboard detour)", status == 200 and "beehexa-mcp-consent-form" in body, (status, body[:300]))
+    check("consent page knows this browser started the request (no warning)", "not started in this browser" not in body, body[:300])
     scopes = [html.unescape(s) for s in re.findall(r'name="scopes\[\]" checked="checked"\s+id="scope-([^"]+)"', body)]
     scopes = [s for s in scopes if s not in untick]
     form = [("form_key", form_key(body)), ("decision", "allow" if allow else "deny"), ("offline", "1")] + [("scopes[]", s) for s in scopes]

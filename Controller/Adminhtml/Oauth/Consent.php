@@ -79,8 +79,10 @@ class Consent extends Action implements HttpGetActionInterface, HttpPostActionIn
         $page->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0', true);
         $block = $page->getLayout()->getBlock('beehexa_mcp.oauth.consent');
         if ($block) {
+            $cookie = $this->getRequest()->getCookie(\Beehexa\McpServer\Controller\Oauth\Authorize::BROWSER_COOKIE);
             $block->setData('auth_request', $request)->setData('client', $client)->setData('offered_scopes', $offered)
-                ->setData('not_allowed_scopes', array_values(array_diff($request->scopes, $offered)));
+                ->setData('not_allowed_scopes', array_values(array_diff($request->scopes, $offered)))
+                ->setData('started_here', $request->startedByBrowser(is_string($cookie) ? $cookie : null));
         }
 
         return $page;

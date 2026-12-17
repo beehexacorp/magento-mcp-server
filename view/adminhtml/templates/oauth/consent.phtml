@@ -18,6 +18,12 @@ $offered = $block->getOfferedScopes();
             <?= $escaper->escapeHtml(__('After you allow, you will be sent back to %1.', $block->getRedirectHost())) ?>
         </p>
         <p><?= $escaper->escapeHtml(__('The app can only read. Nothing in the store can be changed through this connection.')) ?></p>
+        <?php if (!$block->isStartedHere()): ?>
+            <div class="message message-warning">
+                <strong><?= $escaper->escapeHtml(__('This request was not started in this browser.')) ?></strong>
+                <?= $escaper->escapeHtml(__('It was created at %1. Only allow it if you yourself just added this store in the app. If someone sent you this link, press Deny.', $block->getStartedAt())) ?>
+            </div>
+        <?php endif; ?>
 
         <form method="post" id="beehexa-mcp-consent-form" class="admin__fieldset" action="<?= $escaper->escapeUrl($block->getPostUrl()) ?>">
             <input name="form_key" type="hidden" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>

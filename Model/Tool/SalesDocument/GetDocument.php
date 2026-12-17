@@ -50,7 +50,7 @@ class GetDocument implements ToolInterface
             'One %1$s by its increment_id (the %1$s number) or entity_id, or every %1$s of an order by '
             . 'order_increment_id (the order number customers see) or order_id. Numbers are unique per store view '
             . 'only: pass "store" (store view code) to pick one; without it every match is returned with its '
-            . 'store_code. Includes line items; no customer personal data.',
+            . 'store_code. Includes line items; addresses and comments only when the store allows personal data.',
             $label
         );
     }

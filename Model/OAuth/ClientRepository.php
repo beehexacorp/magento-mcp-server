@@ -15,7 +15,7 @@ class ClientRepository
 {
     public const TABLE = 'beehexa_mcp_oauth_client';
     public const MAX_CLIENT_ID_LENGTH = 500;
-    /** DCR clients unused this long are deleted (claude.ai registers a fresh client per connection). */
+    /** Clients unused this long are deleted (claude.ai registers a fresh DCR client per connection; CIMD re-fetches). */
     public const UNUSED_DAYS = 30;
     private const TOUCH_INTERVAL = 60;
 
@@ -65,16 +65,15 @@ class ClientRepository
     }
 
     /**
-     * Deletes dynamically registered clients never used, or not used, for UNUSED_DAYS.
+     * Deletes clients never used, or not used, for UNUSED_DAYS (grants keep their own snapshot of the client).
      *
      * @return int rows deleted
      */
-    public function deleteUnusedDcr(): int
+    public function deleteUnused(): int
     {
         $cutoff = gmdate('Y-m-d H:i:s', time() - self::UNUSED_DAYS * 86400);
 
         return (int)$this->resource->getConnection()->delete($this->table(), [
-            'kind = ?' => Client::KIND_DCR,
             'COALESCE(last_used_at, created_at) < ?' => $cutoff,
         ]);
     }

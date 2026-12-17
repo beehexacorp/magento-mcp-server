@@ -65,5 +65,7 @@ class AppMatcherTest extends TestCase
         $this->assertFalse($client->acceptsRedirectUri('https://app.example:444/cb'));
         $this->assertFalse($client->acceptsRedirectUri('http://localhost:3118/other'));
         $this->assertFalse($client->acceptsRedirectUri('http://127.0.0.1:3118/callback'));
+        $v6 = new Client('id', 'dcr', 'claude_code', 'cc', ['http://[::1]/callback'], 'now');
+        $this->assertTrue($v6->acceptsRedirectUri('http://[::1]:3118/callback'));
     }
 }

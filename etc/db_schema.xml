@@ -86,6 +86,7 @@
         <column xsi:type="text" name="scope" nullable="false" comment="Requested scopes (space separated)"/>
         <column xsi:type="text" name="state" nullable="true" comment="Client state"/>
         <column xsi:type="varchar" name="code_challenge" length="128" nullable="false" comment="PKCE S256 challenge"/>
+        <column xsi:type="varchar" name="browser_hash" length="80" nullable="true" comment="sha256:hex of the starting browser's cookie secret"/>
         <column xsi:type="datetime" name="created_at" nullable="false" comment="Created (UTC)"/>
         <column xsi:type="datetime" name="expires_at" nullable="false" comment="Consent deadline (UTC)"/>
         <column xsi:type="int" name="grant_id" unsigned="true" nullable="true" comment="Grant created on consent"/>

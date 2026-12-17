@@ -63,7 +63,7 @@ class AppMatcher
     /** The URI with its port removed (for loopback comparison). */
     public static function withoutPort(string $uri): string
     {
-        return (string)preg_replace('~^(https?://[^/:]+):\d+~', '$1', $uri);
+        return (string)preg_replace('~^(https?://(?:\[[^\]]+\]|[^/:]+)):\d+~', '$1', $uri);
     }
 
     private static function appOfUri(string $uri): string

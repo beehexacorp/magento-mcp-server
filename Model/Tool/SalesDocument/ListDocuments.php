@@ -56,12 +56,13 @@ class ListDocuments implements ToolInterface
             . 'store\'s timezone (of "store" if given, else the default store view); the answer echoes the timezone '
             . 'used. No dates = the last %d days including today. Maximum %d days per call and %d rows per page. '
             . 'Optional filters: %sstore view code. Returns summaries; use get_%s for line items. '
-            . 'No customer personal data.',
+            . 'Addresses and comments only via get_%s when the store allows personal data.',
             ucfirst($this->kind->plural()),
             DateRange::DEFAULT_DAYS,
             DateRange::MAX_DAYS,
             self::MAX_PAGE_SIZE,
             $labels === [] ? '' : 'status (' . implode(', ', $labels) . ') and ',
+            $this->kind->key(),
             $this->kind->key()
         );
     }

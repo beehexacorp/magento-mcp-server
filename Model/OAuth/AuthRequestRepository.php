@@ -25,7 +25,7 @@ class AuthRequestRepository
     /**
      * @param list<string> $scopes
      */
-    public function create(string $issuer, Client $client, string $redirectUri, array $scopes, ?string $state, string $codeChallenge): AuthRequest
+    public function create(string $issuer, Client $client, string $redirectUri, array $scopes, ?string $state, string $codeChallenge, string $browserSecret = ''): AuthRequest
     {
         $id = bin2hex(random_bytes(24));
         $now = time();
@@ -37,6 +37,7 @@ class AuthRequestRepository
             'scope' => implode(' ', $scopes),
             'state' => $state,
             'code_challenge' => $codeChallenge,
+            'browser_hash' => $browserSecret === '' ? null : TokenRepository::hash($browserSecret),
             'created_at' => gmdate('Y-m-d H:i:s', $now),
             'expires_at' => gmdate('Y-m-d H:i:s', $now + self::REQUEST_TTL),
         ]);

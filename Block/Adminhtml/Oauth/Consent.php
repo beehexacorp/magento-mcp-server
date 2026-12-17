@@ -75,6 +75,20 @@ class Consent extends Template
         return $this->tokenOptions->websiteOptions();
     }
 
+    /** False when the request was not started in this browser (a pasted link, or the admin on another domain). */
+    public function isStartedHere(): bool
+    {
+        return (bool)$this->getData('started_here');
+    }
+
+    /** When the request was started, in the admin's timezone. */
+    public function getStartedAt(): string
+    {
+        $utc = (string)$this->getAuthRequest()?->createdAt;
+
+        return $utc === '' ? '' : $this->_localeDate->formatDateTime(new \DateTime($utc, new \DateTimeZone('UTC')), \IntlDateFormatter::MEDIUM, \IntlDateFormatter::SHORT);
+    }
+
     public function getUsername(): string
     {
         return (string)$this->adminSession->getUser()?->getUserName();

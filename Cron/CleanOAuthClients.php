@@ -12,7 +12,7 @@ use Beehexa\McpServer\Model\OAuth\ClientRepository;
 use Beehexa\McpServer\Model\OAuth\RefreshTokenRepository;
 
 /**
- * Nightly OAuth housekeeping: unused dynamic clients (30 d), stale authorization requests, used or
+ * Nightly OAuth housekeeping: unused clients (30 d), stale authorization requests, used or
  * expired refresh tokens (7 d), expired access tokens (1 d).
  */
 class CleanOAuthClients
@@ -30,7 +30,7 @@ class CleanOAuthClients
      */
     public function execute(): int
     {
-        return $this->clients->deleteUnusedDcr() + $this->requests->deleteExpired()
+        return $this->clients->deleteUnused() + $this->requests->deleteExpired()
             + $this->refreshTokens->deleteStale() + $this->tokens->deleteExpiredOAuth();
     }
 }

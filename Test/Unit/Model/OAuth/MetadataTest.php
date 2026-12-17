@@ -59,7 +59,7 @@ class MetadataTest extends TestCase
         $hosts->method('isAllowed')->willReturnCallback(static fn (string $h): bool => str_starts_with(strtolower($h), 'shop.example'));
         $issuer = new Issuer(new RequestHost($hosts));
 
-        $request = $this->request(['Host' => 'Shop.Example', 'X-Forwarded-Proto' => 'https'], false);
+        $request = $this->request(['Host' => 'Shop.Example'], true);
         $this->assertSame('https://shop.example', $issuer->fromRequest($request));
         $this->assertSame('https://shop.example/.well-known/oauth-protected-resource/beehexa-mcp', Issuer::resourceMetadataUrl('https://shop.example'));
 

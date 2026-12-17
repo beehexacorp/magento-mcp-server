@@ -83,7 +83,8 @@
             "grant_id": true,
             "code_hash": true,
             "code_expires_at": true,
-            "code_used_at": true
+            "code_used_at": true,
+            "browser_hash": true
         },
         "index": {
             "BEEHEXA_MCP_OAUTH_REQUEST_CODE_HASH": true,

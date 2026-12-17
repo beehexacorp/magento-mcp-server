@@ -46,14 +46,12 @@ class RequestHost
         return $host !== null && $this->allowedHosts->isAllowed($host) ? $host : null;
     }
 
-    /** Scheme the client used, honouring X-Forwarded-Proto behind a proxy. */
+    /**
+     * Scheme the client used. Magento's isSecure() already honours the configured SSL offloader header
+     * (web/secure/offloader_header), so a client cannot pick the scheme with a header of its own.
+     */
     public function scheme(HttpRequest $request): string
     {
-        $forwarded = strtolower(trim(explode(',', (string)$request->getHeader('X-Forwarded-Proto'))[0]));
-        if ($forwarded === 'https' || $forwarded === 'http') {
-            return $forwarded;
-        }
-
         return $request->isSecure() ? 'https' : 'http';
     }
 }

@@ -22,6 +22,7 @@ final class AuthRequest
         public readonly array $scopes,
         public readonly ?string $state,
         public readonly string $codeChallenge,
+        public readonly ?string $browserHash,
         public readonly string $createdAt,
         public readonly string $expiresAt,
         public readonly ?int $grantId = null,
@@ -46,6 +47,7 @@ final class AuthRequest
             Scope::parse((string)$row['scope'])[0],
             $n($row['state'] ?? null),
             (string)$row['code_challenge'],
+            $n($row['browser_hash'] ?? null),
             (string)$row['created_at'],
             (string)$row['expires_at'],
             isset($row['grant_id']) ? (int)$row['grant_id'] : null,
@@ -58,6 +60,16 @@ final class AuthRequest
     public function isExpired(int $now): bool
     {
         return strtotime($this->expiresAt . ' UTC') <= $now;
+    }
+
+    /** Whether the given browser cookie value proves this browser started the request. */
+    public function startedByBrowser(?string $cookie): bool
+    {
+        if ($this->browserHash === null || !is_string($cookie) || !str_starts_with($cookie, $this->id . '.')) {
+            return false;
+        }
+
+        return hash_equals($this->browserHash, \Beehexa\McpServer\Model\Auth\TokenRepository::hash(substr($cookie, strlen($this->id) + 1)));
     }
 
     public function isConsented(): bool

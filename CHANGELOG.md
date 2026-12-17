@@ -79,6 +79,12 @@ All are read-only (`readOnlyHint: true`).
   Revoke; ACL `Beehexa_McpServer::connections`. The audit log records the admin user and app behind OAuth calls.
   "Check connector setup" on the MCP Server page fetches the store's own discovery URLs and reports problems
   (e.g. a web server swallowing `/.well-known/`).
+- Hardening after review (2026-12-17): `authorize` is rate limited per IP; client-id metadata documents are only
+  fetched for Claude Code or when "Allow Other Apps" is on, and refusals are cached; the consent page is tied to the
+  browser that started the request and warns when it was not (pasted link); scheme comes from Magento's SSL
+  offloader setting, not a client header; `http://[::1]:<port>` loopback redirects work. Note: the redirect to the
+  consent page does reveal the admin path to anyone who can register a client — do not treat the admin path as
+  a secret.
 
 ### Security and privacy
 
