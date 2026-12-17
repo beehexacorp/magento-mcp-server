@@ -85,7 +85,43 @@ def discovery_section():
         set_oauth(True)
 
 
-SECTIONS = [discovery_section]
+def register(body, headers=None):
+    status, raw, hdrs = http("POST", "/beehexa-mcp/oauth/register", data=json.dumps(body).encode(),
+                             headers={"Content-Type": "application/json", **(headers or {})})
+    try:
+        return status, json.loads(raw)
+    except ValueError:
+        return status, raw[:200]
+
+
+def register_section():
+    status, r = register({"client_name": "Claude", "redirect_uris": ["https://claude.ai/api/mcp/auth_callback"],
+                          "token_endpoint_auth_method": "none", "grant_types": ["authorization_code", "refresh_token"],
+                          "response_types": ["code"]})
+    check("DCR: Claude registers -> 201 public client", status == 201 and r.get("client_id", "").startswith("bhxc_")
+          and r.get("token_endpoint_auth_method") == "none" and r.get("client_name") == "Claude", (status, r))
+    status, r = register({"redirect_uris": ["https://chatgpt.com/connector/oauth/cb_42"]})
+    check("DCR: ChatGPT callback-id redirect accepted", status == 201, (status, r))
+    status, r = register({"redirect_uris": ["https://evil.example/callback"]})
+    check("DCR: unknown app refused (invalid_redirect_uri)", status == 400 and r.get("error") == "invalid_redirect_uri", (status, r))
+    status, r = register({"redirect_uris": ["https://claude.ai/api/mcp/auth_callback"], "token_endpoint_auth_method": "client_secret_post"})
+    check("DCR: confidential client refused", status == 400 and r.get("error") == "invalid_client_metadata", (status, r))
+    status, r = register("not an object")
+    check("DCR: non-object body -> 400", status == 400, (status, r))
+    status, _, _ = http("GET", "/beehexa-mcp/oauth/register")
+    check("DCR: GET refused (Magento answers 404 for POST-only actions)", status in (404, 405), status)
+
+    magento("config:set", "beehexa_mcp/oauth/apps", "chatgpt")
+    magento("cache:clean", "config")
+    try:
+        status, r = register({"redirect_uris": ["https://claude.ai/api/mcp/auth_callback"]})
+        check("DCR: app removed from the allowlist is refused", status == 400 and r.get("error") == "invalid_redirect_uri", (status, r))
+    finally:
+        magento("config:set", "beehexa_mcp/oauth/apps", "claude,chatgpt,claude_code")
+        magento("cache:clean", "config")
+
+
+SECTIONS = [discovery_section, register_section]
 
 set_oauth(True)
 try:

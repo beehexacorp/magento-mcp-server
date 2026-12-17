@@ -43,5 +43,22 @@
         "constraint": {
             "PRIMARY": true
         }
+    },
+    "beehexa_mcp_oauth_client": {
+        "column": {
+            "client_id": true,
+            "kind": true,
+            "app": true,
+            "client_name": true,
+            "redirect_uris": true,
+            "created_at": true,
+            "last_used_at": true
+        },
+        "index": {
+            "BEEHEXA_MCP_OAUTH_CLIENT_KIND_LAST_USED_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
     }
 }

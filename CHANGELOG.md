@@ -64,6 +64,9 @@ All are read-only (`readOnlyHint: true`).
   `/.well-known/openid-configuration` (one issuer per store domain), and the 401 challenge names the resource
   metadata and scopes. Scopes: `catalog:read`, `inventory:read`, `orders:read`, `invoices:read`, `shipments:read`,
   `creditmemos:read`, `customers:pii`, `offline_access`.
+- Client registration at `/beehexa-mcp/oauth/register` (RFC 7591, public clients) and client-id metadata
+  documents (CIMD, fetched with SSRF guards and cached 24 h). Only allowed apps (Claude, ChatGPT, Claude Code by
+  default; configurable) may register; unused dynamic clients are deleted after 30 days.
 
 ### Security and privacy
 

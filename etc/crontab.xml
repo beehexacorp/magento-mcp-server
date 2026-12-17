@@ -8,5 +8,8 @@
         <job name="beehexa_mcp_audit_cleanup" instance="Beehexa\McpServer\Cron\CleanAuditLog" method="execute">
             <schedule>17 3 * * *</schedule>
         </job>
+        <job name="beehexa_mcp_oauth_client_cleanup" instance="Beehexa\McpServer\Cron\CleanOAuthClients" method="execute">
+            <schedule>23 3 * * *</schedule>
+        </job>
     </group>
 </config>

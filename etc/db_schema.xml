@@ -52,4 +52,21 @@
             <column name="created_at"/>
         </index>
     </table>
+    <!-- OAuth clients (connectors): registered dynamically (DCR) or by client-id metadata document (CIMD). -->
+    <table name="beehexa_mcp_oauth_client" resource="default" engine="innodb" comment="Beehexa MCP Server OAuth clients">
+        <column xsi:type="varchar" name="client_id" length="500" nullable="false" comment="Client id (random for DCR, https URL for CIMD)"/>
+        <column xsi:type="varchar" name="kind" length="10" nullable="false" comment="dcr or cimd"/>
+        <column xsi:type="varchar" name="app" length="20" nullable="false" comment="claude, chatgpt, claude_code or other"/>
+        <column xsi:type="varchar" name="client_name" length="100" nullable="false" default="" comment="Client name"/>
+        <column xsi:type="text" name="redirect_uris" nullable="false" comment="JSON list of redirect URIs"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Registered (UTC)"/>
+        <column xsi:type="datetime" name="last_used_at" nullable="true" comment="Last authorization (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="client_id"/>
+        </constraint>
+        <index referenceId="BEEHEXA_MCP_OAUTH_CLIENT_KIND_LAST_USED_AT" indexType="btree">
+            <column name="kind"/>
+            <column name="last_used_at"/>
+        </index>
+    </table>
 </schema>
