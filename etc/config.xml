@@ -21,6 +21,14 @@
                 <enabled>1</enabled>
                 <retention_days>90</retention_days>
             </audit>
+            <oauth>
+                <!-- Connectors are opt-in; the allowlist of apps and scopes is the full set until an admin trims it. -->
+                <enabled>0</enabled>
+                <apps>claude,chatgpt,claude_code</apps>
+                <allow_other_apps>0</allow_other_apps>
+                <max_scopes>catalog:read,inventory:read,orders:read,invoices:read,shipments:read,creditmemos:read,customers:pii</max_scopes>
+                <refresh_token_days>30</refresh_token_days>
+            </oauth>
         </beehexa_mcp>
     </default>
 </config>

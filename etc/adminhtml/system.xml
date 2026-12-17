@@ -62,6 +62,35 @@
                     <comment>Older rows are deleted every night by cron. 0 = keep forever.</comment>
                 </field>
             </group>
+            <group id="oauth" translate="label comment" type="text" sortOrder="60" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Connectors (OAuth)</label>
+                <comment><![CDATA[Lets staff add this store to AI apps (claude.ai, Claude Desktop, ChatGPT) as a connector: they paste the endpoint URL, log in with their Magento admin account and choose what the app may read. Connections are listed under <strong>HexaSync &gt; MCP Connections</strong>.]]></comment>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Enable Connectors</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Publishes the OAuth discovery documents under /.well-known/ and the authorization endpoints under /beehexa-mcp/oauth/. Off: those paths answer 404 and only access tokens from HexaSync > MCP Server work.</comment>
+                </field>
+                <field id="apps" translate="label comment" type="multiselect" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Allowed Apps</label>
+                    <source_model>Beehexa\McpServer\Model\Config\Source\OAuthApps</source_model>
+                    <comment>Only these apps can ask staff for access. Apps are recognised by their OAuth callback addresses.</comment>
+                </field>
+                <field id="allow_other_apps" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Allow Other Apps</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment><![CDATA[<strong>Keep No</strong> unless you integrate your own MCP client: any OAuth client could then ask your staff for access.]]></comment>
+                </field>
+                <field id="max_scopes" translate="label comment" type="multiselect" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Data Connectors May Read</label>
+                    <source_model>Beehexa\McpServer\Model\Config\Source\OAuthScopes</source_model>
+                    <comment>The most a connection can be granted. Each person is further limited by their admin role, and chooses less when connecting.</comment>
+                </field>
+                <field id="refresh_token_days" translate="label comment" type="text" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Connection Lifetime (Days)</label>
+                    <validate>validate-digits validate-greater-than-zero</validate>
+                    <comment>How long a connection stays valid without the person logging in again (refresh token lifetime). Access tokens themselves last one hour.</comment>
+                </field>
+            </group>
         </section>
     </system>
 </config>

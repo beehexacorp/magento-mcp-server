@@ -57,6 +57,14 @@ All are read-only (`readOnlyHint: true`).
   admin grid, its own ACL, and nightly cleanup (default 90 days). Failed logins: at most one row per IP and
   60 rows in total per minute.
 
+### Connectors / OAuth (in progress, 2026-12-17)
+
+- Configuration > Connectors (OAuth), off by default. When on: OAuth discovery documents at
+  `/.well-known/oauth-protected-resource[/beehexa-mcp]`, `/.well-known/oauth-authorization-server` and
+  `/.well-known/openid-configuration` (one issuer per store domain), and the 401 challenge names the resource
+  metadata and scopes. Scopes: `catalog:read`, `inventory:read`, `orders:read`, `invoices:read`, `shipments:read`,
+  `creditmemos:read`, `customers:pii`, `offline_access`.
+
 ### Security and privacy
 
 - Endpoint off by default; when off, it answers 404.

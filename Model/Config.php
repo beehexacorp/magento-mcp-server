@@ -20,6 +20,11 @@ class Config
     public const XML_PATH_FAILED_AUTH_PER_MINUTE = 'beehexa_mcp/limits/failed_auth_per_minute';
     public const XML_PATH_AUDIT_ENABLED = 'beehexa_mcp/audit/enabled';
     public const XML_PATH_AUDIT_RETENTION_DAYS = 'beehexa_mcp/audit/retention_days';
+    public const XML_PATH_OAUTH_ENABLED = 'beehexa_mcp/oauth/enabled';
+    public const XML_PATH_OAUTH_APPS = 'beehexa_mcp/oauth/apps';
+    public const XML_PATH_OAUTH_ALLOW_OTHER_APPS = 'beehexa_mcp/oauth/allow_other_apps';
+    public const XML_PATH_OAUTH_MAX_SCOPES = 'beehexa_mcp/oauth/max_scopes';
+    public const XML_PATH_OAUTH_REFRESH_DAYS = 'beehexa_mcp/oauth/refresh_token_days';
 
     public function __construct(private readonly ScopeConfigInterface $scopeConfig)
     {
@@ -45,9 +50,7 @@ class Config
      */
     public function getDisabledTools(): array
     {
-        $value = (string)$this->scopeConfig->getValue(self::XML_PATH_DISABLED_TOOLS);
-
-        return array_values(array_filter(array_map('trim', explode(',', $value)), 'strlen'));
+        return $this->list(self::XML_PATH_DISABLED_TOOLS);
     }
 
     /** Default per-token limit; 0 = unlimited. */
@@ -71,5 +74,47 @@ class Config
     public function getAuditRetentionDays(): int
     {
         return max(0, (int)$this->scopeConfig->getValue(self::XML_PATH_AUDIT_RETENTION_DAYS));
+    }
+
+    /** Connectors (OAuth) on, and the endpoint itself on. */
+    public function isOAuthEnabled(): bool
+    {
+        return $this->isEnabled() && $this->scopeConfig->isSetFlag(self::XML_PATH_OAUTH_ENABLED);
+    }
+
+    /**
+     * @return list<string> app codes (Model\Config\Source\OAuthApps) staff may connect
+     */
+    public function getOAuthApps(): array
+    {
+        return $this->list(self::XML_PATH_OAUTH_APPS);
+    }
+
+    public function isOtherOAuthAppsAllowed(): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_PATH_OAUTH_ALLOW_OTHER_APPS);
+    }
+
+    /**
+     * @return list<string> the most data scopes a connector may be granted
+     */
+    public function getOAuthMaxScopes(): array
+    {
+        return $this->list(self::XML_PATH_OAUTH_MAX_SCOPES);
+    }
+
+    public function getOAuthRefreshTokenDays(): int
+    {
+        return max(1, (int)$this->scopeConfig->getValue(self::XML_PATH_OAUTH_REFRESH_DAYS));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function list(string $path): array
+    {
+        $value = (string)$this->scopeConfig->getValue($path);
+
+        return array_values(array_filter(array_map('trim', explode(',', $value)), 'strlen'));
     }
 }

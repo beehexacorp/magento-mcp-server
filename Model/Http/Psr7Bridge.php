@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Http;
 
-use Beehexa\McpServer\Model\Mcp\AllowedHostsProvider;
 use GuzzleHttp\Psr7\ServerRequest;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\Controller\Result\Raw;
@@ -21,7 +20,7 @@ use Psr\Http\Message\ServerRequestInterface;
 class Psr7Bridge
 {
     public function __construct(
-        private readonly AllowedHostsProvider $allowedHosts,
+        private readonly RequestHost $requestHost,
         private readonly RawFactory $rawFactory
     ) {
     }
@@ -33,7 +32,7 @@ class Psr7Bridge
             $headers[$header->getFieldName()][] = $header->getFieldValue();
         }
 
-        $host = $this->effectiveHost($request);
+        $host = $this->requestHost->effective($request);
         if ($host !== null) {
             $headers['Host'] = [$host];
         }
@@ -54,27 +53,5 @@ class Psr7Bridge
         $result->setContents((string)$response->getBody());
 
         return $result;
-    }
-
-    /**
-     * Behind a reverse proxy the Host header may carry the upstream's internal
-     * name while the public host travels in X-Forwarded-Host. If the Host header
-     * is not a store host but the (first) forwarded host is, use the forwarded
-     * one. Requests are still Bearer-authenticated, so this only relaxes the
-     * DNS-rebinding defence-in-depth check, never access control.
-     */
-    private function effectiveHost(HttpRequest $request): ?string
-    {
-        $host = (string)$request->getHeader('Host');
-        if ($host !== '' && $this->allowedHosts->isAllowed($host)) {
-            return $host;
-        }
-
-        $forwarded = trim(explode(',', (string)$request->getHeader('X-Forwarded-Host'))[0]);
-        if ($forwarded !== '' && $this->allowedHosts->isAllowed($forwarded)) {
-            return $forwarded;
-        }
-
-        return $host !== '' ? $host : null;
     }
 }
