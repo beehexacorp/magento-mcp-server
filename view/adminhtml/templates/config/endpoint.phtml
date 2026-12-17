@@ -43,6 +43,24 @@ $primaryUrl = $block->getPrimaryEndpointUrl();
     </div>
 
     <div class="admin__page-section-title">
+        <span class="title"><?= $escaper->escapeHtml(__('Connectors (claude.ai, Claude Desktop, ChatGPT)')) ?></span>
+    </div>
+    <div class="admin__page-section-content" id="beehexa-mcp-connectors">
+        <?php if ($block->isOAuthEnabled()): ?>
+            <p><strong><?= $escaper->escapeHtml(__('Enabled.')) ?></strong>
+                <?= $escaper->escapeHtml(__('Staff add the endpoint URL above as a custom connector in the AI app, log in with their admin account and choose what it may read.')) ?>
+                <a href="<?= $escaper->escapeUrl($block->getConnectionsUrl()) ?>"><?= $escaper->escapeHtml(__('See connections')) ?></a></p>
+            <form method="post" action="<?= $escaper->escapeUrl($block->getCheckConnectorsUrl()) ?>" style="display:inline">
+                <input name="form_key" type="hidden" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+                <button type="submit" class="action-secondary"><span><?= $escaper->escapeHtml(__('Check connector setup')) ?></span></button>
+            </form>
+        <?php else: ?>
+            <p><?= $escaper->escapeHtml(__('Disabled: only the access tokens below work.')) ?>
+                <a href="<?= $escaper->escapeUrl($block->getConnectorsConfigUrl()) ?>"><?= $escaper->escapeHtml(__('Enable in configuration')) ?></a></p>
+        <?php endif; ?>
+    </div>
+
+    <div class="admin__page-section-title">
         <span class="title"><?= $escaper->escapeHtml(__('Access Tokens')) ?></span>
     </div>
     <div class="admin__page-section-content">

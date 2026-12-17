@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace Beehexa\McpServer\Test\Unit\Model\Audit;
 
 use Beehexa\McpServer\Model\Audit\AuditLogger;
+use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Auth\Token;
 use Beehexa\McpServer\Model\Config;
 use Beehexa\McpServer\Model\Http\RateLimiter;
@@ -39,7 +40,7 @@ class AuditLoggerTest extends TestCase
         $limiter = $this->createMock(RateLimiter::class);
         $limiter->method('hit')->willReturn($rateLimiterAnswer);
 
-        return new AuditLogger($resource, $config, $limiter, $this->createMock(LoggerInterface::class));
+        return new AuditLogger($resource, $config, $limiter, $this->createMock(LoggerInterface::class), new RequestContext());
     }
 
     private function token(): Token
@@ -144,7 +145,7 @@ class AuditLoggerTest extends TestCase
             $counts[$bucket] = ($counts[$bucket] ?? 0) + 1;
             return $counts[$bucket] > $limit ? 30 : 0;
         });
-        $logger = new AuditLogger($resource, $config, $limiter, $this->createMock(LoggerInterface::class));
+        $logger = new AuditLogger($resource, $config, $limiter, $this->createMock(LoggerInterface::class), new RequestContext());
 
         $logger->unauthorized('198.51.100.1', null, 401, microtime(true));
         $logger->unauthorized('198.51.100.1', null, 401, microtime(true)); // same IP, same minute

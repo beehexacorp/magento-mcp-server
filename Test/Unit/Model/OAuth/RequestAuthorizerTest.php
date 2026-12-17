@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Test\Unit\Model\OAuth;
 
+use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Auth\Token;
 use Beehexa\McpServer\Model\OAuth\AdminScopes;
 use Beehexa\McpServer\Model\OAuth\Grant;
@@ -29,7 +30,7 @@ class RequestAuthorizerTest extends TestCase
         $scopes->method('mayConnect')->willReturn($mayConnect);
         $scopes->method('effective')->willReturn($effective);
 
-        return new RequestAuthorizer($grants, $scopes);
+        return new RequestAuthorizer($grants, $scopes, new RequestContext());
     }
 
     private function grant(?string $revokedAt = null): Grant

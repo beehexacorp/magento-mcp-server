@@ -152,6 +152,26 @@ class Endpoint extends Template
         return $this->getUrl('beehexa_mcp/token/revoke');
     }
 
+    public function isOAuthEnabled(): bool
+    {
+        return $this->config->isOAuthEnabled();
+    }
+
+    public function getCheckConnectorsUrl(): string
+    {
+        return $this->getUrl('beehexa_mcp/oauth/check');
+    }
+
+    public function getConnectionsUrl(): string
+    {
+        return $this->getUrl('beehexa_mcp/connections/index');
+    }
+
+    public function getConnectorsConfigUrl(): string
+    {
+        return $this->getUrl('adminhtml/system_config/edit', ['section' => 'beehexa_mcp']) . '#beehexa_mcp_oauth-link';
+    }
+
     public function getConfigUrl(): string
     {
         return $this->getUrl('adminhtml/system_config/edit', ['section' => 'beehexa_mcp']);

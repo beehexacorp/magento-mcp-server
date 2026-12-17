@@ -40,7 +40,9 @@
             "http_status": true,
             "error_message": true,
             "duration_ms": true,
-            "pii_returned": true
+            "pii_returned": true,
+            "admin_username": true,
+            "client_name": true
         },
         "index": {
             "BEEHEXA_MCP_AUDIT_LOG_CREATED_AT": true,

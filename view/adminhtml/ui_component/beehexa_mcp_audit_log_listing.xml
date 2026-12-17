@@ -62,6 +62,18 @@
                 <label translate="true">Token</label>
             </settings>
         </column>
+        <column name="admin_username" sortOrder="32">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Admin User</label>
+            </settings>
+        </column>
+        <column name="client_name" sortOrder="34">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">App</label>
+            </settings>
+        </column>
         <column name="tool_name" sortOrder="40">
             <settings>
                 <filter>text</filter>

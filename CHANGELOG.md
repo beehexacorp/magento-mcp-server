@@ -73,7 +73,12 @@ All are read-only (`readOnlyHint: true`).
   every authorize response carries `iss`. `/beehexa-mcp/oauth/token` issues one-hour access tokens (rows in the
   token table, restricted like admin-issued tokens) and rotating refresh tokens (reuse revokes the connection);
   `/beehexa-mcp/oauth/revoke` (RFC 7009). What a person can grant = store policy ∩ their admin role's ACL,
-  re-evaluated on every token issue.
+  re-evaluated on every token issue **and on every request** (a role change, a deactivated account or a policy
+  change applies at once). `tools/list` names each tool's scope in `_meta.securitySchemes`.
+- **HexaSync > MCP Connections**: every connection (admin user, app, data, websites, connected / last used) with
+  Revoke; ACL `Beehexa_McpServer::connections`. The audit log records the admin user and app behind OAuth calls.
+  "Check connector setup" on the MCP Server page fetches the store's own discovery URLs and reports problems
+  (e.g. a web server swallowing `/.well-known/`).
 
 ### Security and privacy
 

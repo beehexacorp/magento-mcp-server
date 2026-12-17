@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\OAuth;
 
+use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Auth\Token;
 
 /**
@@ -20,7 +21,8 @@ class RequestAuthorizer
 {
     public function __construct(
         private readonly GrantRepository $grants,
-        private readonly AdminScopes $adminScopes
+        private readonly AdminScopes $adminScopes,
+        private readonly RequestContext $requestContext
     ) {
     }
 
@@ -49,6 +51,7 @@ class RequestAuthorizer
             }
         }
         $this->grants->touch($grant);
+        $this->requestContext->setGrant($grant);
 
         return $token->withRestrictions($tools, in_array(Scope::CUSTOMERS_PII, $scopes, true), $scopes);
     }

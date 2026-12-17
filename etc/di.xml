@@ -66,6 +66,7 @@
         <arguments>
             <argument name="collections" xsi:type="array">
                 <item name="beehexa_mcp_audit_log_listing_data_source" xsi:type="string">Beehexa\McpServer\Model\ResourceModel\AuditLog\Grid\Collection</item>
+                <item name="beehexa_mcp_connections_listing_data_source" xsi:type="string">Beehexa\McpServer\Model\ResourceModel\Grant\Grid\Collection</item>
             </argument>
         </arguments>
     </type>
@@ -74,6 +75,13 @@
         <arguments>
             <argument name="mainTable" xsi:type="string">beehexa_mcp_audit_log</argument>
             <argument name="resourceModel" xsi:type="string">Beehexa\McpServer\Model\ResourceModel\AuditLog</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="Beehexa\McpServer\Model\ResourceModel\Grant\Grid\Collection"
+                 type="Magento\Framework\View\Element\UiComponent\DataProvider\SearchResult">
+        <arguments>
+            <argument name="mainTable" xsi:type="string">beehexa_mcp_oauth_grant</argument>
+            <argument name="resourceModel" xsi:type="string">Beehexa\McpServer\Model\ResourceModel\Grant</argument>
         </arguments>
     </virtualType>
 </config>

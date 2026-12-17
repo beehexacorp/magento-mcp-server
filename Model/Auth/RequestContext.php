@@ -13,6 +13,7 @@ namespace Beehexa\McpServer\Model\Auth;
 class RequestContext
 {
     private ?Token $token = null;
+    private ?\Beehexa\McpServer\Model\OAuth\Grant $grant = null;
 
     public function setToken(?Token $token): void
     {
@@ -22,5 +23,16 @@ class RequestContext
     public function getToken(): ?Token
     {
         return $this->token;
+    }
+
+    /** The OAuth connection behind the token, when there is one (audit log, connections page). */
+    public function setGrant(?\Beehexa\McpServer\Model\OAuth\Grant $grant): void
+    {
+        $this->grant = $grant;
+    }
+
+    public function getGrant(): ?\Beehexa\McpServer\Model\OAuth\Grant
+    {
+        return $this->grant;
     }
 }

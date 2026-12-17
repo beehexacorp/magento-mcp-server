@@ -46,6 +46,12 @@ def check(name, ok, detail=""):
     failures += 0 if ok else 1
 
 
+def sql(statement, *binds):
+    out = subprocess.run(["docker", "compose", "exec", "-T", "php", "php", "dev-modules/magento-mcp-server/dev/fixtures/sql.php",
+                          statement, *map(str, binds)], cwd=COMPOSE_DIR, capture_output=True, text=True)
+    return json.loads(out.stdout)
+
+
 def set_oauth(enabled):
     magento("config:set", "beehexa_mcp/oauth/enabled", "1" if enabled else "0")
     magento("cache:clean", "config")
@@ -258,6 +264,12 @@ def flow_section():
     check("access token: tools/list = tools of the granted scopes", names == ["get_inventory", "get_order", "list_low_stock", "list_orders"], names)
     status, r = mcp(access, "tools/call", {"name": "get_inventory", "arguments": {"sku": "24-MB01"}})
     check("access token: granted tool works", status == 200 and not r["result"].get("isError"), r)
+    row = sql("SELECT admin_username, client_name, tool_name FROM beehexa_mcp_audit_log ORDER BY log_id DESC LIMIT 1")[0]
+    check("audit log names the admin user and the app behind the connection",
+          row["admin_username"] == user and row["client_name"] == "Smoke Claude" and row["tool_name"] == "get_inventory", row)
+    grant = sql("SELECT username, client_name, app, scopes, revoked_at FROM beehexa_mcp_oauth_grant ORDER BY grant_id DESC LIMIT 1")[0]
+    check("connection row: user, app, chosen scopes", grant["username"] == user and grant["app"] == "claude"
+          and set(json.loads(grant["scopes"])) == {"orders:read", "inventory:read", "offline_access"} and grant["revoked_at"] is None, grant)
 
     status, t2 = token_request({"grant_type": "refresh_token", "refresh_token": refresh, "client_id": client_id})
     check("refresh: new access + new refresh token", status == 200 and t2.get("access_token") != access and t2.get("refresh_token") not in (None, refresh), (status, t2))

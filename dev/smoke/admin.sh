@@ -39,17 +39,29 @@ else
     rm -f "$PAGE.audit"
 fi
 
+CONN_URL=$(grep -o 'href="[^"]*beehexa_mcp/connections/index[^"]*"' "$PAGE" | head -1 | sed 's/^href="//;s/"$//')
+if [ "${EXPECT_AUDIT:-1}" = 1 ]; then
+    [ -n "$CONN_URL" ] && pass "menu link HexaSync > MCP Connections visible" || bad "connections menu link missing"
+    curl -s -c "$JAR" -b "$JAR" -o "$PAGE.conn" "$CONN_URL"
+    grep -q 'beehexa_mcp_connections_listing' "$PAGE.conn" && pass "connections page renders the grid" || bad "connections grid missing"
+    rm -f "$PAGE.conn"
+else
+    [ -z "$CONN_URL" ] && pass "connections menu hidden for this role" || bad "connections menu visible without permission"
+fi
+
 MENU_URL=$(grep -o 'href="[^"]*beehexa_mcp/config/index[^"]*"' "$PAGE" | head -1 | sed 's/^href="//;s/"$//')
 [ -n "$MENU_URL" ] && pass "menu link HexaSync > MCP Server visible" || { bad "menu link missing"; exit 1; }
 
 curl -s -c "$JAR" -b "$JAR" -o "$PAGE" "$MENU_URL"
 grep -q '/beehexa-mcp</code>' "$PAGE" && pass "page shows endpoint URL" || bad "endpoint URL missing on page"
 grep -q 'beehexa-mcp-token-form' "$PAGE" && pass "page has token form" || bad "token form missing"
+grep -q 'id="beehexa-mcp-connectors"' "$PAGE" && pass "page has the Connectors section" || bad "Connectors section missing"
 grep -q 'name="tools\[\]"' "$PAGE" && pass "token form offers tools" || bad "token form has no tool choices"
 grep -q 'name="websites\[\]"' "$PAGE" && pass "token form offers websites" || bad "token form has no website choices"
 CONFIG_URL=$(grep -o 'href="[^"]*section/beehexa_mcp[^"]*"' "$PAGE" | head -1 | sed 's/^href="//;s/"$//')
 curl -s -c "$JAR" -b "$JAR" -o "$PAGE.cfg" "$CONFIG_URL"
 grep -q 'Disabled Tools' "$PAGE.cfg" && pass "configuration shows Disabled Tools" || bad "Disabled Tools missing in configuration"
+grep -q 'Connectors (OAuth)' "$PAGE.cfg" && pass "configuration shows Connectors (OAuth)" || bad "Connectors group missing in configuration"
 rm -f "$PAGE.cfg"
 curl -s -c "$JAR" -b "$JAR" -o "$PAGE" "$MENU_URL"
 

@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Audit;
 
+use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Auth\Token;
 use Beehexa\McpServer\Model\Config;
 use Beehexa\McpServer\Model\Http\RateLimiter;
@@ -38,7 +39,8 @@ class AuditLogger
         private readonly ResourceConnection $resource,
         private readonly Config $config,
         private readonly RateLimiter $rateLimiter,
-        private readonly LoggerInterface $logger
+        private readonly LoggerInterface $logger,
+        private readonly RequestContext $requestContext
     ) {
     }
 
@@ -150,6 +152,8 @@ class AuditLogger
                 'created_at' => gmdate('Y-m-d H:i:s', (int)$startedAt),
                 'token_id' => $token?->id,
                 'token_name' => $token?->name,
+                'admin_username' => $this->requestContext->getGrant()?->username,
+                'client_name' => $this->requestContext->getGrant()?->clientName,
                 'remote_ip' => $this->truncate($ip, 45),
                 'user_agent' => $userAgent === null ? null : $this->truncate($userAgent, self::MAX_USER_AGENT),
                 'rpc_method' => $method === null ? null : $this->truncate($method, 64),
