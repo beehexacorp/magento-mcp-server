@@ -67,6 +67,13 @@ All are read-only (`readOnlyHint: true`).
 - Client registration at `/beehexa-mcp/oauth/register` (RFC 7591, public clients) and client-id metadata
   documents (CIMD, fetched with SSRF guards and cached 24 h). Only allowed apps (Claude, ChatGPT, Claude Code by
   default; configurable) may register; unused dynamic clients are deleted after 30 days.
+- Authorization code flow with PKCE (S256 only): `/beehexa-mcp/oauth/authorize` sends the person to the Magento
+  admin login and a consent page (HexaSync ACL "Connect AI apps"), where they untick data they don't want to share
+  and pick websites; Magento's post-login and 2FA detours are resumed automatically. Codes are single use (60 s);
+  every authorize response carries `iss`. `/beehexa-mcp/oauth/token` issues one-hour access tokens (rows in the
+  token table, restricted like admin-issued tokens) and rotating refresh tokens (reuse revokes the connection);
+  `/beehexa-mcp/oauth/revoke` (RFC 7009). What a person can grant = store policy ∩ their admin role's ACL,
+  re-evaluated on every token issue.
 
 ### Security and privacy
 

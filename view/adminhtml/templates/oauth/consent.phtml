@@ -1,0 +1,92 @@
+<?php
+/**
+ * Copyright © Beehexa. All rights reserved.
+ *
+ * @var \Beehexa\McpServer\Block\Adminhtml\Oauth\Consent $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$client = $block->getClient();
+$offered = $block->getOfferedScopes();
+?>
+<section class="admin__page-section beehexa-mcp-consent" style="max-width:40rem">
+    <div class="admin__page-section-title">
+        <span class="title"><?= $escaper->escapeHtml(__('%1 wants to read data from this store', $client?->name)) ?></span>
+    </div>
+    <div class="admin__page-section-content">
+        <p>
+            <?= $escaper->escapeHtml(__('You are connecting as %1.', $block->getUsername())) ?>
+            <?= $escaper->escapeHtml(__('After you allow, you will be sent back to %1.', $block->getRedirectHost())) ?>
+        </p>
+        <p><?= $escaper->escapeHtml(__('The app can only read. Nothing in the store can be changed through this connection.')) ?></p>
+
+        <form method="post" id="beehexa-mcp-consent-form" class="admin__fieldset" action="<?= $escaper->escapeUrl($block->getPostUrl()) ?>">
+            <input name="form_key" type="hidden" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+
+            <div class="admin__field">
+                <span class="admin__field-label"><span><?= $escaper->escapeHtml(__('Allow the app to')) ?></span></span>
+                <div class="admin__field-control">
+                    <?php foreach ($offered as $scope): ?>
+                        <div class="admin__field-option">
+                            <input type="checkbox" class="admin__control-checkbox" name="scopes[]" checked="checked"
+                                   id="scope-<?= $escaper->escapeHtmlAttr($scope) ?>" value="<?= $escaper->escapeHtmlAttr($scope) ?>"/>
+                            <label class="admin__field-label" for="scope-<?= $escaper->escapeHtmlAttr($scope) ?>">
+                                <?= $escaper->escapeHtml(__($block->getScopeLabel($scope))) ?>
+                                <span style="color:#777"> (<?= $escaper->escapeHtml($scope) ?>)</span>
+                            </label>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php foreach ($block->getNotAllowedScopes() as $scope): ?>
+                        <div class="admin__field-option" style="color:#999">
+                            <input type="checkbox" class="admin__control-checkbox" disabled="disabled" id="scope-<?= $escaper->escapeHtmlAttr($scope) ?>"/>
+                            <label class="admin__field-label" for="scope-<?= $escaper->escapeHtmlAttr($scope) ?>">
+                                <?= $escaper->escapeHtml(__($block->getScopeLabel($scope))) ?>
+                                — <?= $escaper->escapeHtml(__('your admin role does not allow this')) ?>
+                            </label>
+                        </div>
+                    <?php endforeach; ?>
+                    <?php if ($offered === []): ?>
+                        <div class="message message-warning"><?= $escaper->escapeHtml(__('Your admin role does not allow sharing any of the requested data.')) ?></div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <?php if ($block->isOfflineRequested()): ?>
+                <div class="admin__field">
+                    <span class="admin__field-label"><span><?= $escaper->escapeHtml(__('Stay connected')) ?></span></span>
+                    <div class="admin__field-control">
+                        <div class="admin__field-option">
+                            <input type="hidden" name="offline" value="0"/>
+                            <input type="checkbox" class="admin__control-checkbox" name="offline" value="1" checked="checked" id="beehexa-mcp-offline"/>
+                            <label class="admin__field-label" for="beehexa-mcp-offline"><?= $escaper->escapeHtml(__('Keep this connection without logging in again (until it is revoked or expires)')) ?></label>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php $websites = $block->getWebsiteOptions(); ?>
+            <?php if (count($websites) > 1): ?>
+                <div class="admin__field">
+                    <span class="admin__field-label"><span><?= $escaper->escapeHtml(__('Websites')) ?></span></span>
+                    <div class="admin__field-control">
+                        <?php foreach ($websites as $code => $name): ?>
+                            <div class="admin__field-option">
+                                <input type="checkbox" class="admin__control-checkbox" name="websites[]" id="site-<?= $escaper->escapeHtmlAttr($code) ?>" value="<?= $escaper->escapeHtmlAttr($code) ?>"/>
+                                <label class="admin__field-label" for="site-<?= $escaper->escapeHtmlAttr($code) ?>"><?= $escaper->escapeHtml($name . ' (' . $code . ')') ?></label>
+                            </div>
+                        <?php endforeach; ?>
+                        <div class="admin__field-note"><?= $escaper->escapeHtml(__('Leave all unchecked to share every website.')) ?></div>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <div class="admin__field">
+                <div class="admin__field-control">
+                    <button type="submit" name="decision" value="allow" class="action-primary" <?= $offered === [] ? 'disabled="disabled"' : '' ?>>
+                        <span><?= $escaper->escapeHtml(__('Allow')) ?></span>
+                    </button>
+                    <button type="submit" name="decision" value="deny" class="action-secondary"><span><?= $escaper->escapeHtml(__('Deny')) ?></span></button>
+                </div>
+            </div>
+        </form>
+    </div>
+</section>

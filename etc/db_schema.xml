@@ -18,12 +18,18 @@
         <column xsi:type="text" name="allowed_websites" nullable="true" comment="JSON list of website codes, null = all"/>
         <column xsi:type="smallint" name="allow_pii" unsigned="true" nullable="false" default="0" comment="May see customer personal data"/>
         <column xsi:type="int" name="rate_limit" unsigned="true" nullable="true" comment="Requests per minute, null = global default"/>
+        <column xsi:type="varchar" name="kind" length="10" nullable="false" default="static" comment="static (admin-issued) or oauth (access token of a connection)"/>
+        <column xsi:type="int" name="grant_id" unsigned="true" nullable="true" comment="Connection (OAuth grant) the token belongs to"/>
+        <column xsi:type="text" name="scopes" nullable="true" comment="JSON list of OAuth scopes"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="token_id"/>
         </constraint>
         <constraint xsi:type="unique" referenceId="BEEHEXA_MCP_TOKEN_TOKEN_HASH">
             <column name="token_hash"/>
         </constraint>
+        <index referenceId="BEEHEXA_MCP_TOKEN_GRANT_ID" indexType="btree">
+            <column name="grant_id"/>
+        </index>
     </table>
     <!-- One row per authenticated MCP request (and throttled failed logins). Dates are UTC. -->
     <table name="beehexa_mcp_audit_log" resource="default" engine="innodb" comment="Beehexa MCP Server audit log">
@@ -67,6 +73,70 @@
         <index referenceId="BEEHEXA_MCP_OAUTH_CLIENT_KIND_LAST_USED_AT" indexType="btree">
             <column name="kind"/>
             <column name="last_used_at"/>
+        </index>
+    </table>
+    <!-- Pending authorization requests (10 min) and, after consent, the one-time authorization code. -->
+    <table name="beehexa_mcp_oauth_request" resource="default" engine="innodb" comment="Beehexa MCP Server OAuth authorization requests">
+        <column xsi:type="varchar" name="request_id" length="64" nullable="false" comment="Random id"/>
+        <column xsi:type="varchar" name="issuer" length="255" nullable="false" comment="Issuer the request came to"/>
+        <column xsi:type="varchar" name="client_id" length="500" nullable="false" comment="Client"/>
+        <column xsi:type="varchar" name="redirect_uri" length="512" nullable="false" comment="Redirect URI"/>
+        <column xsi:type="text" name="scope" nullable="false" comment="Requested scopes (space separated)"/>
+        <column xsi:type="text" name="state" nullable="true" comment="Client state"/>
+        <column xsi:type="varchar" name="code_challenge" length="128" nullable="false" comment="PKCE S256 challenge"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Created (UTC)"/>
+        <column xsi:type="datetime" name="expires_at" nullable="false" comment="Consent deadline (UTC)"/>
+        <column xsi:type="int" name="grant_id" unsigned="true" nullable="true" comment="Grant created on consent"/>
+        <column xsi:type="varchar" name="code_hash" length="80" nullable="true" comment="sha256:hex of the authorization code"/>
+        <column xsi:type="datetime" name="code_expires_at" nullable="true" comment="Code deadline (UTC)"/>
+        <column xsi:type="datetime" name="code_used_at" nullable="true" comment="Code redeemed (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="request_id"/>
+        </constraint>
+        <index referenceId="BEEHEXA_MCP_OAUTH_REQUEST_CODE_HASH" indexType="btree">
+            <column name="code_hash"/>
+        </index>
+        <index referenceId="BEEHEXA_MCP_OAUTH_REQUEST_EXPIRES_AT" indexType="btree">
+            <column name="expires_at"/>
+        </index>
+    </table>
+    <!-- A connection: one admin user's consent for one client. -->
+    <table name="beehexa_mcp_oauth_grant" resource="default" engine="innodb" comment="Beehexa MCP Server OAuth grants (connections)">
+        <column xsi:type="int" name="grant_id" unsigned="true" nullable="false" identity="true" comment="Grant ID"/>
+        <column xsi:type="int" name="admin_user_id" unsigned="true" nullable="false" comment="Admin user who consented"/>
+        <column xsi:type="varchar" name="username" length="40" nullable="false" comment="Admin username at consent"/>
+        <column xsi:type="varchar" name="client_id" length="500" nullable="false" comment="Client"/>
+        <column xsi:type="varchar" name="client_name" length="100" nullable="false" comment="Client name at consent"/>
+        <column xsi:type="varchar" name="app" length="20" nullable="false" comment="App"/>
+        <column xsi:type="varchar" name="issuer" length="255" nullable="false" comment="Issuer / resource origin"/>
+        <column xsi:type="text" name="scopes" nullable="false" comment="JSON list of granted scopes"/>
+        <column xsi:type="text" name="website_codes" nullable="true" comment="JSON list of website codes, null = all"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Created (UTC)"/>
+        <column xsi:type="datetime" name="last_used_at" nullable="true" comment="Last token use (UTC)"/>
+        <column xsi:type="datetime" name="revoked_at" nullable="true" comment="Revoked (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="grant_id"/>
+        </constraint>
+        <index referenceId="BEEHEXA_MCP_OAUTH_GRANT_ADMIN_USER_ID" indexType="btree">
+            <column name="admin_user_id"/>
+        </index>
+    </table>
+    <!-- Refresh tokens, rotated on every use; a used one presented again revokes the whole grant. -->
+    <table name="beehexa_mcp_oauth_refresh" resource="default" engine="innodb" comment="Beehexa MCP Server OAuth refresh tokens">
+        <column xsi:type="int" name="refresh_id" unsigned="true" nullable="false" identity="true" comment="Refresh token ID"/>
+        <column xsi:type="int" name="grant_id" unsigned="true" nullable="false" comment="Grant"/>
+        <column xsi:type="varchar" name="token_hash" length="80" nullable="false" comment="sha256:hex of the refresh token"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Created (UTC)"/>
+        <column xsi:type="datetime" name="expires_at" nullable="false" comment="Expires (UTC)"/>
+        <column xsi:type="datetime" name="used_at" nullable="true" comment="Rotated away (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="refresh_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="BEEHEXA_MCP_OAUTH_REFRESH_TOKEN_HASH">
+            <column name="token_hash"/>
+        </constraint>
+        <index referenceId="BEEHEXA_MCP_OAUTH_REFRESH_GRANT_ID" indexType="btree">
+            <column name="grant_id"/>
         </index>
     </table>
 </schema>

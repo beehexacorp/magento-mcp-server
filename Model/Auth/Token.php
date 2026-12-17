@@ -11,9 +11,13 @@ namespace Beehexa\McpServer\Model\Auth;
  */
 final class Token
 {
+    public const KIND_STATIC = 'static';
+    public const KIND_OAUTH = 'oauth';
+
     /**
      * @param list<string>|null $allowedTools null = every tool
      * @param list<string>|null $allowedWebsites website codes, null = every website
+     * @param list<string>|null $scopes OAuth scopes (oauth kind only)
      */
     public function __construct(
         public readonly int $id,
@@ -26,7 +30,10 @@ final class Token
         public readonly ?array $allowedTools = null,
         public readonly ?array $allowedWebsites = null,
         public readonly bool $allowPii = false,
-        public readonly ?int $rateLimit = null
+        public readonly ?int $rateLimit = null,
+        public readonly string $kind = self::KIND_STATIC,
+        public readonly ?int $grantId = null,
+        public readonly ?array $scopes = null
     ) {
     }
 
@@ -46,8 +53,16 @@ final class Token
             self::jsonList($row['allowed_tools'] ?? null),
             self::jsonList($row['allowed_websites'] ?? null),
             (bool)($row['allow_pii'] ?? false),
-            isset($row['rate_limit']) ? (int)$row['rate_limit'] : null
+            isset($row['rate_limit']) ? (int)$row['rate_limit'] : null,
+            (string)($row['kind'] ?? self::KIND_STATIC) ?: self::KIND_STATIC,
+            isset($row['grant_id']) ? (int)$row['grant_id'] : null,
+            self::jsonList($row['scopes'] ?? null)
         );
+    }
+
+    public function isOAuth(): bool
+    {
+        return $this->kind === self::KIND_OAUTH;
     }
 
     public function isRevoked(): bool

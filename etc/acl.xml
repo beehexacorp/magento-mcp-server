@@ -15,6 +15,8 @@
                 <resource id="Beehexa_Base::hexasync" title="HexaSync" translate="title" sortOrder="20">
                     <resource id="Beehexa_McpServer::config" title="MCP Server" translate="title" sortOrder="50"/>
                     <resource id="Beehexa_McpServer::audit_log" title="MCP Audit Log" translate="title" sortOrder="51"/>
+                    <resource id="Beehexa_McpServer::connect" title="Connect AI apps (OAuth consent)" translate="title" sortOrder="52"/>
+                    <resource id="Beehexa_McpServer::connections" title="MCP Connections (view and revoke all)" translate="title" sortOrder="53"/>
                 </resource>
             </resource>
         </resources>

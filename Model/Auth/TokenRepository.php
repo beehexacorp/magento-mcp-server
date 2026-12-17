@@ -81,6 +81,62 @@ class TokenRepository
     }
 
     /**
+     * Access token of an OAuth connection: short-lived, restricted by the grant's scopes and websites.
+     *
+     * @param list<string> $scopes
+     * @param list<string> $allowedTools
+     * @param list<string>|null $allowedWebsites
+     * @return array{0: Token, 1: string} token and raw secret
+     */
+    public function createForGrant(
+        int $grantId,
+        string $name,
+        array $scopes,
+        array $allowedTools,
+        ?array $allowedWebsites,
+        bool $allowPii,
+        int $ttlSeconds
+    ): array {
+        $raw = self::TOKEN_PREFIX . 'at_' . bin2hex(random_bytes(32));
+        $now = time();
+        $conn = $this->resource->getConnection();
+        $conn->insert($this->table(), [
+            'name' => mb_substr(trim($name) ?: 'connection', 0, self::MAX_NAME_LENGTH),
+            'token_hash' => self::hash($raw),
+            'token_hint' => substr($raw, -self::HINT_LENGTH),
+            'created_at' => gmdate('Y-m-d H:i:s', $now),
+            'expires_at' => gmdate('Y-m-d H:i:s', $now + $ttlSeconds),
+            'allowed_tools' => self::encodeList($allowedTools),
+            'allowed_websites' => self::encodeList($allowedWebsites),
+            'allow_pii' => (int)$allowPii,
+            'kind' => Token::KIND_OAUTH,
+            'grant_id' => $grantId,
+            'scopes' => self::encodeList($scopes),
+        ]);
+
+        return [$this->getById((int)$conn->lastInsertId($this->table())), $raw];
+    }
+
+    /** Revokes every access token of a connection. */
+    public function revokeByGrant(int $grantId): int
+    {
+        return (int)$this->resource->getConnection()->update(
+            $this->table(),
+            ['revoked_at' => gmdate('Y-m-d H:i:s')],
+            ['grant_id = ?' => $grantId, 'revoked_at IS NULL']
+        );
+    }
+
+    /** Deletes expired OAuth access tokens older than a day (static tokens are kept for the audit trail). */
+    public function deleteExpiredOAuth(): int
+    {
+        return (int)$this->resource->getConnection()->delete($this->table(), [
+            'kind = ?' => Token::KIND_OAUTH,
+            'expires_at < ?' => gmdate('Y-m-d H:i:s', time() - 86400),
+        ]);
+    }
+
+    /**
      * Active (not revoked, not expired) token for a raw secret, or null.
      */
     public function findActiveByRaw(string $raw): ?Token
@@ -115,7 +171,8 @@ class TokenRepository
     }
 
     /**
-     * Active tokens first, then newest first.
+     * Admin-issued (static) tokens, active first, then newest first. OAuth access tokens are managed
+     * through their connection.
      *
      * @return list<Token>
      */
@@ -124,6 +181,7 @@ class TokenRepository
         $conn = $this->resource->getConnection();
         $rows = $conn->fetchAll(
             $conn->select()->from($this->table())
+                ->where('kind = ?', Token::KIND_STATIC)
                 ->order(new \Zend_Db_Expr('revoked_at IS NULL DESC'))
                 ->order('created_at DESC')
                 ->order('token_id DESC')

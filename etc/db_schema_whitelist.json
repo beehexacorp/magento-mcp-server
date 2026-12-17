@@ -12,11 +12,17 @@
             "allowed_tools": true,
             "allowed_websites": true,
             "allow_pii": true,
-            "rate_limit": true
+            "rate_limit": true,
+            "kind": true,
+            "grant_id": true,
+            "scopes": true
         },
         "constraint": {
             "PRIMARY": true,
             "BEEHEXA_MCP_TOKEN_TOKEN_HASH": true
+        },
+        "index": {
+            "BEEHEXA_MCP_TOKEN_GRANT_ID": true
         }
     },
     "beehexa_mcp_audit_log": {
@@ -59,6 +65,69 @@
         },
         "constraint": {
             "PRIMARY": true
+        }
+    },
+    "beehexa_mcp_oauth_request": {
+        "column": {
+            "request_id": true,
+            "issuer": true,
+            "client_id": true,
+            "redirect_uri": true,
+            "scope": true,
+            "state": true,
+            "code_challenge": true,
+            "created_at": true,
+            "expires_at": true,
+            "grant_id": true,
+            "code_hash": true,
+            "code_expires_at": true,
+            "code_used_at": true
+        },
+        "index": {
+            "BEEHEXA_MCP_OAUTH_REQUEST_CODE_HASH": true,
+            "BEEHEXA_MCP_OAUTH_REQUEST_EXPIRES_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "beehexa_mcp_oauth_grant": {
+        "column": {
+            "grant_id": true,
+            "admin_user_id": true,
+            "username": true,
+            "client_id": true,
+            "client_name": true,
+            "app": true,
+            "issuer": true,
+            "scopes": true,
+            "website_codes": true,
+            "created_at": true,
+            "last_used_at": true,
+            "revoked_at": true
+        },
+        "index": {
+            "BEEHEXA_MCP_OAUTH_GRANT_ADMIN_USER_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "beehexa_mcp_oauth_refresh": {
+        "column": {
+            "refresh_id": true,
+            "grant_id": true,
+            "token_hash": true,
+            "created_at": true,
+            "expires_at": true,
+            "used_at": true
+        },
+        "index": {
+            "BEEHEXA_MCP_OAUTH_REFRESH_GRANT_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "BEEHEXA_MCP_OAUTH_REFRESH_TOKEN_HASH": true
         }
     }
 }
