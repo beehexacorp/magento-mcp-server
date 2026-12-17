@@ -4,11 +4,13 @@
  *
  * Creates (once) a second store view `mcp_second` and six guest orders placed through the real
  * quote → order flow, then (on every run) re-dates them relative to "now" in the store timezone
- * and writes a manifest to var/mcp-fixture-orders.json:
+ * and writes a manifest to var/mcp-fixture-orders.json. Invoices, shipments and credit memos are re-dated
+ * to their order's created_at (manifest: "documents" per order).
  *
  *   today_0030      pending     today 00:30 store-local (previous UTC day in UTC+ timezones)
- *   yesterday_2330  processing  yesterday 23:30 store-local (invoiced)
- *   days10          complete    10 days ago (invoiced + shipped)
+ *   yesterday_2330  processing  yesterday 23:30 store-local (invoiced, then PARTIALLY refunded: credit memo
+ *                               of 1 unit, adjustment fee 0 — order stays processing)
+ *   days10          complete    10 days ago (invoiced + shipped; shipment has tracking FIX-TRACK-10 / custom carrier)
  *   days40          canceled    40 days ago
  *   days120         pending     120 days ago (outside the 90-day window)
  *   second_dup      pending     store mcp_second, 2 days ago, SAME increment_id as today_0030
@@ -32,6 +34,11 @@ use Magento\Quote\Model\QuoteFactory;
 use Magento\Quote\Model\QuoteManagement;
 use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Sales\Model\Convert\Order as OrderConverter;
+use Magento\Sales\Model\Order\CreditmemoFactory;
+use Magento\Sales\Api\ShipmentRepositoryInterface;
+use Magento\Sales\Api\ShipmentTrackRepositoryInterface;
+use Magento\Sales\Model\Order\Shipment\TrackFactory;
+use Magento\Sales\Model\Service\CreditmemoService;
 use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Service\InvoiceService;
 use Magento\Store\Model\ResourceModel\Store as StoreResource;
@@ -145,9 +152,22 @@ $ship = static function (Order $order) use ($om): void {
             $shipment->addItem($converter->itemToShipmentItem($item)->setQty($item->getQtyToShip()));
         }
     }
+    $track = $om->get(TrackFactory::class)->create()
+        ->setCarrierCode('custom')->setTitle('Fixture Carrier')->setTrackNumber('FIX-TRACK-10');
+    $shipment->addTrack($track);
     $shipment->register();
     $shipment->getOrder()->setIsInProcess(true);
     $om->create(Transaction::class)->addObject($shipment)->addObject($shipment->getOrder())->save();
+};
+
+// Offline credit memo of one unit (the order has a single line of qty 1 → full refund of the item,
+// shipping kept, so a second run finds nothing left to refund and skips).
+$refund = static function (Order $order) use ($om): void {
+    if ($order->getTotalRefunded() > 0 || !$order->canCreditmemo()) {
+        return;
+    }
+    $memo = $om->get(CreditmemoFactory::class)->createByOrder($order, ['shipping_amount' => 0, 'adjustment_positive' => 0, 'adjustment_negative' => 0]);
+    $om->get(CreditmemoService::class)->refund($memo, true);
 };
 
 $tz = new DateTimeZone((string)$config->getValue('general/locale/timezone', 'store', 'default'));
@@ -171,6 +191,14 @@ foreach ($plan as $key => [$storeCode, $sku, $status, $daysAgo, $localTime]) {
         $entityId = (int)$order->getEntityId();
     }
 
+    if ($status === 'processing') {
+        $refund($orderRepository->get($entityId));
+        // Nothing left to ship after the refund, so Magento closes the order; keep the known status.
+        // (Straight in the DB: the repository's state resolver would close it again on save.)
+        $db->update($orderTable, ['state' => Order::STATE_PROCESSING, 'status' => Order::STATE_PROCESSING], ['entity_id = ?' => $entityId]);
+        $db->update($gridTable, ['status' => Order::STATE_PROCESSING], ['entity_id = ?' => $entityId]);
+    }
+
     // Repair runs from before the invoice fix: invoiced but still "new/pending".
     $o = $orderRepository->get($entityId);
     if ($status === 'processing' && $o->getState() === Order::STATE_NEW && $o->hasInvoices()) {
@@ -189,6 +217,28 @@ foreach ($plan as $key => [$storeCode, $sku, $status, $daysAgo, $localTime]) {
     );
     $db->update($gridTable, ['created_at' => $utc, 'updated_at' => $utc], ['entity_id = ?' => $entityId]);
 
+    // Shipments from runs before tracking was added: give them the known tracking number.
+    if ($status === 'complete') {
+        $o = $orderRepository->get($entityId);
+        foreach ($o->getShipmentsCollection() as $shipment) {
+            if (count($shipment->getTracks()) === 0) {
+                $track = $om->get(TrackFactory::class)->create()
+                    ->setCarrierCode('custom')->setTitle('Fixture Carrier')->setTrackNumber('FIX-TRACK-10')
+                    ->setParentId($shipment->getId())->setOrderId($entityId);
+                $om->get(ShipmentTrackRepositoryInterface::class)->save($track);
+            }
+        }
+    }
+
+    // Documents get the order's date, so date-window tests have known answers.
+    $documents = [];
+    foreach (['invoice' => 'sales_invoice', 'shipment' => 'sales_shipment', 'creditmemo' => 'sales_creditmemo'] as $kind => $table) {
+        $t = $om->get(ResourceConnection::class)->getTableName($table);
+        $db->update($t, ['created_at' => $utc, 'updated_at' => $utc], ['order_id = ?' => $entityId]);
+        $db->update($om->get(ResourceConnection::class)->getTableName($table . '_grid'), ['created_at' => $utc, 'updated_at' => $utc], ['order_id = ?' => $entityId]);
+        $documents[$kind] = $db->fetchAll("SELECT entity_id, increment_id FROM $t WHERE order_id = ? ORDER BY entity_id", [$entityId]);
+    }
+
     $row = $db->fetchRow("SELECT entity_id, increment_id, store_id, status, created_at FROM $orderTable WHERE entity_id = ?", [$entityId]);
     $manifest['orders'][$key] = [
         'entity_id' => (int)$row['entity_id'],
@@ -198,6 +248,7 @@ foreach ($plan as $key => [$storeCode, $sku, $status, $daysAgo, $localTime]) {
         'created_at_utc' => $row['created_at'],
         'created_at_local' => $local->format('Y-m-d H:i:s'),
         'sku' => $sku,
+        'documents' => $documents,
     ];
 }
 

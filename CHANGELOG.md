@@ -22,6 +22,10 @@ All are read-only (`readOnlyHint: true`).
   - Finds out-of-stock products too (fixed 2026-12-16: they were hidden when "Display Out of Stock Products" is No).
 - `get_order`: by `increment_id` (with optional store view) or `entity_id`. An `increment_id` shared by several
   store views returns every match with its store code.
+- `get_invoice` / `list_invoices`, `get_shipment` / `list_shipments` (carrier, tracking numbers, MSI source),
+  `get_creditmemo` / `list_creditmemos` (added 2026-12-17): by document number, id or order number; lists by
+  status and store-local date window like `list_orders`. Addresses and comments only with personal data
+  allowed; payment transaction ids never.
 - `list_orders`: by status, store-local date range and store view.
   - No dates = last 7 days; at most 90 days.
   - Dates are converted to UTC correctly in any timezone.
@@ -72,7 +76,7 @@ All are read-only (`readOnlyHint: true`).
 
 ### Tests and dev tooling
 
-- PHPUnit suite: 119 tests.
+- PHPUnit suite: 141 tests.
 - End-to-end smoke scripts (`dev/smoke/all.sh`), which also run through a public tunnel URL.
 - Fixtures: known orders (incl. timezone edges and a duplicate `increment_id` across store views), known low stock
   levels, a second website with its own stock, product and order, and a restricted admin role.

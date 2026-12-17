@@ -24,9 +24,34 @@
                 <item name="get_order" xsi:type="object">Beehexa\McpServer\Model\Tool\GetOrder</item>
                 <item name="list_orders" xsi:type="object">Beehexa\McpServer\Model\Tool\ListOrders</item>
                 <item name="list_low_stock" xsi:type="object">Beehexa\McpServer\Model\Tool\ListLowStock</item>
+                <item name="get_invoice" xsi:type="object">Beehexa\McpServer\Model\Tool\GetInvoice</item>
+                <item name="list_invoices" xsi:type="object">Beehexa\McpServer\Model\Tool\ListInvoices</item>
+                <item name="get_shipment" xsi:type="object">Beehexa\McpServer\Model\Tool\GetShipment</item>
+                <item name="list_shipments" xsi:type="object">Beehexa\McpServer\Model\Tool\ListShipments</item>
+                <item name="get_creditmemo" xsi:type="object">Beehexa\McpServer\Model\Tool\GetCreditmemo</item>
+                <item name="list_creditmemos" xsi:type="object">Beehexa\McpServer\Model\Tool\ListCreditmemos</item>
             </argument>
         </arguments>
     </type>
+    <!-- Invoice / shipment / credit memo tools: the same two classes, one DocumentKind each. -->
+    <virtualType name="Beehexa\McpServer\Model\Tool\GetInvoice" type="Beehexa\McpServer\Model\Tool\SalesDocument\GetDocument">
+        <arguments><argument name="kind" xsi:type="object">Beehexa\McpServer\Model\Tool\SalesDocument\Kind\InvoiceKind</argument></arguments>
+    </virtualType>
+    <virtualType name="Beehexa\McpServer\Model\Tool\ListInvoices" type="Beehexa\McpServer\Model\Tool\SalesDocument\ListDocuments">
+        <arguments><argument name="kind" xsi:type="object">Beehexa\McpServer\Model\Tool\SalesDocument\Kind\InvoiceKind</argument></arguments>
+    </virtualType>
+    <virtualType name="Beehexa\McpServer\Model\Tool\GetShipment" type="Beehexa\McpServer\Model\Tool\SalesDocument\GetDocument">
+        <arguments><argument name="kind" xsi:type="object">Beehexa\McpServer\Model\Tool\SalesDocument\Kind\ShipmentKind</argument></arguments>
+    </virtualType>
+    <virtualType name="Beehexa\McpServer\Model\Tool\ListShipments" type="Beehexa\McpServer\Model\Tool\SalesDocument\ListDocuments">
+        <arguments><argument name="kind" xsi:type="object">Beehexa\McpServer\Model\Tool\SalesDocument\Kind\ShipmentKind</argument></arguments>
+    </virtualType>
+    <virtualType name="Beehexa\McpServer\Model\Tool\GetCreditmemo" type="Beehexa\McpServer\Model\Tool\SalesDocument\GetDocument">
+        <arguments><argument name="kind" xsi:type="object">Beehexa\McpServer\Model\Tool\SalesDocument\Kind\CreditmemoKind</argument></arguments>
+    </virtualType>
+    <virtualType name="Beehexa\McpServer\Model\Tool\ListCreditmemos" type="Beehexa\McpServer\Model\Tool\SalesDocument\ListDocuments">
+        <arguments><argument name="kind" xsi:type="object">Beehexa\McpServer\Model\Tool\SalesDocument\Kind\CreditmemoKind</argument></arguments>
+    </virtualType>
     <!-- find_product must also find out-of-stock products (see AnyStockStatusFilter). Additive: only
          used when a search criteria carries the beehexa_mcp_any_stock filter. -->
     <virtualType name="Magento\Catalog\Model\Api\SearchCriteria\CollectionProcessor\ProductFilterProcessor">

@@ -108,7 +108,8 @@ def tokens_section():
     check("last_used_at recorded", row["last_used_at"] is not None, row)
 
 
-ALL_TOOLS = ["find_product", "get_inventory", "get_order", "list_low_stock", "list_orders"]
+ALL_TOOLS = ["find_product", "get_creditmemo", "get_inventory", "get_invoice", "get_order", "get_shipment",
+             "list_creditmemos", "list_invoices", "list_low_stock", "list_orders", "list_shipments"]
 
 
 def tools_section():
@@ -179,6 +180,18 @@ def scope_section():
     body = call_tool(b2b, "list_orders", {"store": "default"})[1]
     check("b2b token: out-of-scope store code = unknown, known list scoped",
           is_tool_error(body, 'Unknown store view code \\"default\\". Known: ' + web["store"] + "."), body)
+
+    # sales documents follow their order's store view
+    days10 = orders["days10"]
+    for tool, key in (("get_invoice", "invoices"), ("get_shipment", "shipments")):
+        body = call_tool(b2b, tool, {"order_increment_id": days10["increment_id"]})[1]
+        check(f"b2b token: {tool} of a base order = not found", is_tool_error(body, "No "), body)
+        sc = sc_of(call_tool(base, tool, {"order_increment_id": days10["increment_id"]})[1])
+        check(f"base token: {tool} of a base order found", sc and sc["count"] == 1 and sc[key][0]["store_code"] == "default", sc)
+    body = call_tool(b2b, "get_invoice", {"entity_id": int(days10["documents"]["invoice"][0]["entity_id"])})[1]
+    check("b2b token: base invoice by entity_id = not found", is_tool_error(body, "No invoice"), body)
+    sc = sc_of(call_tool(b2b, "list_invoices", {"date_from": str(day - datetime.timedelta(days=30)), "date_to": str(day + datetime.timedelta(days=1))})[1])
+    check("b2b token: list_invoices sees none of the base invoices", sc is not None and sc["total_count"] == 0, sc)
 
     # products
     sc = sc_of(call_tool(b2b, "find_product", {"query": "24-MB01"})[1])

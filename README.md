@@ -86,7 +86,7 @@ Upgrading from a version with a single token: the existing token keeps working. 
 
 ## Tools
 
-Five tools; every one advertises `readOnlyHint: true`. No tool writes.
+Eleven tools; every one advertises `readOnlyHint: true`. No tool writes.
 
 | Tool | Arguments | Returns |
 |---|---|---|
@@ -95,6 +95,9 @@ Five tools; every one advertises `readOnlyHint: true`. No tool writes.
 | `get_order` | `increment_id` **or** `entity_id`, `store?` | Status, totals, line items, dates in UTC and store-local. `increment_id` is unique per store view only; without `store`, every match comes back with its `store_code`. |
 | `list_orders` | `status?`, `date_from?`, `date_to?` (YYYY-MM-DD, store-local, inclusive), `store?`, `page?`, `page_size?` (≤ 100) | Order summaries, newest first. No dates = last 7 days. At most 90 days per call. The timezone used is echoed back. |
 | `list_low_stock` | `limit?` (default 10, ≤ 100), `website?`, `max_qty?` | The lowest-stock products across the catalog, lowest first ("10 items with the smallest salable qty"). With MSI: salable qty per stock (on hand + reservations − out-of-stock threshold), ranked in one query per stock and re-checked with Magento's `GetProductSalableQty`. Without MSI: stock item qty. Only products assigned to a website the stock serves are ranked. Composite, Manage Stock = No and disabled products are not ranked. |
+
+| `get_invoice`, `get_shipment`, `get_creditmemo` | `increment_id` **or** `entity_id` **or** `order_increment_id` **or** `order_id`, `store?` | One document by its own number / id, or every document of an order. Header (dates in UTC and store-local, store code, order number), totals or tracking (carrier, tracking number, MSI source), line items. Never payment transaction data. |
+| `list_invoices`, `list_shipments`, `list_creditmemos` | `status?` (invoices: open/paid/canceled; credit memos: open/refunded/canceled), `date_from?`, `date_to?`, `store?`, `page?`, `page_size?` (≤ 100) | Summaries in a store-local date window, newest first; same window rules as `list_orders`. |
 
 Limits are enforced: `page_size > 100` is rejected by the input schema (JSON-RPC `-32602`, which names the limit),
 and a range over 90 days is a tool error. Unknown SKUs, orders and store codes return a clean tool error, never a 500.
@@ -153,7 +156,9 @@ Tokens live in table `beehexa_mcp_token`, the audit log in `beehexa_mcp_audit_lo
 ```text
 Controller/Index/Index.php       POST /beehexa-mcp: enable gate → auth → rate limit → body checks → MCP transport → audit
 Model/Mcp/ServerFactory.php      mcp/sdk server + transport; registers the tools this token may use
-Model/Tool/*                     the five tools (ToolInterface) and ToolPool (tools injected via etc/di.xml)
+Model/Tool/*                     the tools (ToolInterface) and ToolPool (tools injected via etc/di.xml)
+Model/Tool/SalesDocument/*       get_*/list_* for invoices, shipments, credit memos: two classes × DocumentKind (di.xml virtual types)
+Model/Output/SalesDocumentMapper.php  allowlist for those documents (+ addresses/comments when allowed)
 Model/Auth/*                     tokens (table, value object, options), Bearer validator, request context
 Model/Scope/ScopeGuard.php       websites / store views a token may read
 Model/Privacy/PiiPolicy.php      store switch AND token permission
@@ -178,7 +183,7 @@ Tests, from the Magento root of a dev store with sample data (the order fixture 
 
 ```bash
 vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist vendor/beehexacorp/module-mcp-server/Test/Unit
-php vendor/beehexacorp/module-mcp-server/dev/fixtures/orders.php    # known orders, re-dated to "now"
+php vendor/beehexacorp/module-mcp-server/dev/fixtures/orders.php    # known orders (+ invoice, tracked shipment, credit memo), re-dated to "now"
 php vendor/beehexacorp/module-mcp-server/dev/fixtures/stock.php     # known low stock levels + a reservation
 php vendor/beehexacorp/module-mcp-server/dev/fixtures/websites.php  # website mcp_b2b: own stock, product, order
 

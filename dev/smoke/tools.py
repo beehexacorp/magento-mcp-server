@@ -7,6 +7,8 @@ Each case calls tools/call over HTTP and checks the structured result (or the to
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8090"
@@ -25,8 +27,16 @@ def call(tool, args, method="tools/call"):
         "Accept": "application/json, text/event-stream",
         "Authorization": "Bearer " + TOKEN,
     })
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        return json.load(resp)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as e:
+        if e.code != 429:
+            raise
+        # The suite can exceed the token's per-minute limit: wait for the next window, once.
+        time.sleep(int(e.headers.get("Retry-After", "60")) + 1)
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return json.load(resp)
 
 
 def check(name, ok, detail=""):
@@ -136,6 +146,63 @@ if "get_order" in names:
     check("get_order unknown entity_id -> isError", res and res.get("isError") is True, res)
     res, sc = result("get_order", {})
     check("get_order without identifier -> isError", res and res.get("isError") is True, res)
+
+# --- invoices / shipments / credit memos --------------------------------------------------------
+if {"get_invoice", "get_shipment", "get_creditmemo"} <= set(names):
+    import datetime
+    import zoneinfo
+    man = json.load(open(MANIFEST))
+    fx = man["orders"]
+    today = datetime.datetime.now(zoneinfo.ZoneInfo(man["timezone"])).date()
+    day = lambda n: (today - datetime.timedelta(days=n)).isoformat()
+    y, d10 = fx["yesterday_2330"], fx["days10"]
+    res, sc = result("get_invoice", {"order_increment_id": y["increment_id"]})
+    inv = sc and sc["invoices"][0]
+    check("get_invoice by order number -> paid invoice, order's date, line item",
+          inv and inv["increment_id"] == y["documents"]["invoice"][0]["increment_id"] and inv["status"] == "paid"
+          and inv["order_increment_id"] == y["increment_id"] and inv["created_at"].startswith(y["created_at_utc"].replace(" ", "T"))
+          and inv["items"][0]["sku"] == y["sku"] and inv["grand_total"] > 0, inv)
+    check("get_invoice has no payment transaction / PII",
+          inv and "transaction_id" not in inv and not [p for p in PII_STRINGS if p in json.dumps(sc)], inv)
+    res, sc = result("get_invoice", {"increment_id": inv["increment_id"], "store": "default"})
+    check("get_invoice by its own number + store", sc and sc["count"] == 1 and sc["invoices"][0]["entity_id"] == inv["entity_id"], sc)
+    res, sc = result("get_invoice", {"entity_id": inv["entity_id"]})
+    check("get_invoice by entity_id", sc and sc["invoices"][0]["increment_id"] == inv["increment_id"], sc)
+    res, sc = result("get_invoice", {"order_increment_id": fx["today_0030"]["increment_id"]})
+    check("get_invoice for an un-invoiced order -> isError", res and res.get("isError") is True, res)
+    res, sc = result("get_invoice", {"entity_id": 999999})
+    check("get_invoice unknown entity_id -> isError", res and res.get("isError") is True, res)
+
+    res, sc = result("get_shipment", {"order_increment_id": d10["increment_id"]})
+    sh = sc and sc["shipments"][0]
+    check("get_shipment -> tracking number and carrier of the fixture",
+          sh and sh["tracks"] == [{"carrier_code": "custom", "title": "Fixture Carrier", "track_number": "FIX-TRACK-10"}]
+          and sh["total_qty"] == 1 and sh["items"][0]["sku"] == d10["sku"], sh)
+
+    res, sc = result("get_creditmemo", {"order_increment_id": y["increment_id"]})
+    cm = sc and sc["creditmemos"][0]
+    check("get_creditmemo -> refunded memo for the invoiced order (1 unit, no shipping)",
+          cm and cm["status"] == "refunded" and cm["items"][0]["qty"] == 1 and cm["shipping_amount"] == 0
+          and cm["grand_total"] == cm["subtotal"], cm)
+    res, sc = result("get_creditmemo", {"order_increment_id": d10["increment_id"]})
+    check("get_creditmemo for an un-refunded order -> isError", res and res.get("isError") is True, res)
+
+    res, sc = result("list_invoices", {})
+    check("list_invoices default 7 days -> yesterday's invoice only (days10 outside)",
+          sc and [i["order_increment_id"] for i in sc["invoices"]] == [y["increment_id"]] and "items" not in sc["invoices"][0], sc)
+    res, sc = result("list_invoices", {"date_from": day(12), "date_to": day(8)})
+    check("list_invoices window around day 10 -> days10's invoice",
+          sc and [i["order_increment_id"] for i in sc["invoices"]] == [d10["increment_id"]], sc)
+    res, sc = result("list_invoices", {"status": "canceled"})
+    check("list_invoices status=canceled -> none", sc and sc["total_count"] == 0, sc)
+    res, err = result("list_invoices", {"status": "bogus"})
+    check("list_invoices unknown status -> invalid-params (enum)", res is None and err["code"] == -32602, err)
+    res, sc = result("list_shipments", {"date_from": day(12), "date_to": day(8)})
+    check("list_shipments window around day 10 -> the tracked shipment",
+          sc and len(sc["shipments"]) == 1 and sc["shipments"][0]["tracks"][0]["track_number"] == "FIX-TRACK-10", sc)
+    res, sc = result("list_creditmemos", {"status": "refunded"})
+    check("list_creditmemos refunded last 7 days -> yesterday's memo",
+          sc and [c["order_increment_id"] for c in sc["creditmemos"]] == [y["increment_id"]], sc)
 
 # --- list_orders --------------------------------------------------------------------------------
 if "list_orders" in names:
