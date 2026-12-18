@@ -56,6 +56,8 @@ curl -s -c "$JAR" -b "$JAR" -o "$PAGE" "$MENU_URL"
 grep -q '/beehexa-mcp</code>' "$PAGE" && pass "page shows endpoint URL" || bad "endpoint URL missing on page"
 grep -q 'beehexa-mcp-token-form' "$PAGE" && pass "page has token form" || bad "token form missing"
 grep -q 'id="beehexa-mcp-connectors"' "$PAGE" && pass "page has the Connectors section" || bad "Connectors section missing"
+grep -q 'id="beehexa-mcp-diagnostics"' "$PAGE" && grep -q 'beehexa_mcp_audit_cleanup' "$PAGE" && pass "page has the Diagnostics section with cron rows" || bad "Diagnostics section missing"
+grep -q 'name="ip_allowlist"' "$PAGE" && pass "token form has the address allowlist field" || bad "ip_allowlist field missing"
 grep -q 'name="tools\[\]"' "$PAGE" && pass "token form offers tools" || bad "token form has no tool choices"
 grep -q 'name="websites\[\]"' "$PAGE" && pass "token form offers websites" || bad "token form has no website choices"
 CONFIG_URL=$(grep -o 'href="[^"]*section/beehexa_mcp[^"]*"' "$PAGE" | head -1 | sed 's/^href="//;s/"$//')

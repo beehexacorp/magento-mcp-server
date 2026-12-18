@@ -56,6 +56,11 @@
                     <validate>validate-digits</validate>
                     <comment>Above this, wrong tokens from that IP get 429 and are no longer written to the audit log. Valid tokens are never blocked. Behind a proxy or CDN, make Magento see the client IP (trusted proxy headers), or all clients share one IP. 0 = no limit.</comment>
                 </field>
+                <field id="max_seconds" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Seconds per Request</label>
+                    <validate>validate-digits</validate>
+                    <comment>A tool call running longer than this is stopped (the agent gets an internal error, the store keeps its PHP workers). Large catalogs: raise it or narrow the queries. 0 = PHP's max_execution_time.</comment>
+                </field>
             </group>
             <group id="audit" translate="label" type="text" sortOrder="50" showInDefault="1" showInWebsite="0" showInStore="0">
                 <label>Audit Log</label>

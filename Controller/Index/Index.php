@@ -127,6 +127,11 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
             return $this->tooManyRequests($retryAfter);
         }
 
+        // One slow tool call must not hold a PHP worker for minutes (large catalogs, slow DB).
+        $maxSeconds = $this->config->getMaxSeconds();
+        if ($maxSeconds > 0) {
+            set_time_limit($maxSeconds);
+        }
         $body = (string)$this->request->getContent();
         try {
             $message = $this->bodyParser->parse($body, $this->request->getHeader('Content-Length') ?: null);

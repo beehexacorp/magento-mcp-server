@@ -1,0 +1,32 @@
+<?php
+/**
+ * Copyright © Beehexa. All rights reserved.
+ *
+ * @var \Beehexa\McpServer\Block\Adminhtml\Config\Diagnostics $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+$colors = [
+    \Beehexa\McpServer\Block\Adminhtml\Config\Diagnostics::STATUS_OK => '#2e7d32',
+    \Beehexa\McpServer\Block\Adminhtml\Config\Diagnostics::STATUS_WARN => '#c62828',
+    \Beehexa\McpServer\Block\Adminhtml\Config\Diagnostics::STATUS_INFO => '#555',
+];
+?>
+<section class="admin__page-section beehexa-mcp-diagnostics" id="beehexa-mcp-diagnostics">
+    <div class="admin__page-section-title">
+        <span class="title"><?= $escaper->escapeHtml(__('Diagnostics')) ?></span>
+    </div>
+    <div class="admin__page-section-content">
+        <p><?= $escaper->escapeHtml(__('Copy this table into a support request.')) ?></p>
+        <table class="admin__table-secondary">
+            <tbody>
+            <?php foreach ($block->getRows() as $row): ?>
+                <tr data-status="<?= $escaper->escapeHtmlAttr($row['status']) ?>">
+                    <th style="width:14rem"><?= $escaper->escapeHtml($row['label']) ?></th>
+                    <td style="color:<?= $escaper->escapeHtmlAttr($colors[$row['status']] ?? '#555') ?>"><?= $escaper->escapeHtml($row['value']) ?></td>
+                    <td style="color:#777"><?= $escaper->escapeHtml($row['note']) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>

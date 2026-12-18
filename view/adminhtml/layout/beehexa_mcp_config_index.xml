@@ -8,6 +8,8 @@
         <referenceContainer name="content">
             <block class="Beehexa\McpServer\Block\Adminhtml\Config\Endpoint" name="beehexa_mcp.endpoint"
                    template="Beehexa_McpServer::config/endpoint.phtml"/>
+            <block class="Beehexa\McpServer\Block\Adminhtml\Config\Diagnostics" name="beehexa_mcp.diagnostics"
+                   template="Beehexa_McpServer::config/diagnostics.phtml"/>
         </referenceContainer>
     </body>
 </page>

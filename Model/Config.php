@@ -19,6 +19,7 @@ class Config
     public const XML_PATH_TOKEN_DEFAULT_EXPIRY_DAYS = 'beehexa_mcp/tokens/default_expiry_days';
     public const XML_PATH_REQUESTS_PER_MINUTE = 'beehexa_mcp/limits/requests_per_minute';
     public const XML_PATH_FAILED_AUTH_PER_MINUTE = 'beehexa_mcp/limits/failed_auth_per_minute';
+    public const XML_PATH_MAX_SECONDS = 'beehexa_mcp/limits/max_seconds';
     public const XML_PATH_AUDIT_ENABLED = 'beehexa_mcp/audit/enabled';
     public const XML_PATH_AUDIT_RETENTION_DAYS = 'beehexa_mcp/audit/retention_days';
     public const XML_PATH_OAUTH_ENABLED = 'beehexa_mcp/oauth/enabled';
@@ -73,6 +74,12 @@ class Config
     public function getFailedAuthPerMinute(): int
     {
         return max(0, (int)$this->scopeConfig->getValue(self::XML_PATH_FAILED_AUTH_PER_MINUTE));
+    }
+
+    /** Seconds one MCP request may take before PHP stops it; 0 = PHP's own max_execution_time. */
+    public function getMaxSeconds(): int
+    {
+        return max(0, (int)$this->scopeConfig->getValue(self::XML_PATH_MAX_SECONDS));
     }
 
     public function isAuditEnabled(): bool
