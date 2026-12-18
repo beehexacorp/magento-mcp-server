@@ -1,0 +1,178 @@
+"%1 (%2) will lose access immediately. Continue?","%1 (%2) will lose access immediately. Continue?"
+"%1 wants to read data from this store","%1 wants to read data from this store"
+"%1 without a token: HTTP %2, challenge missing. Is a CDN/WAF altering responses?","%1 without a token: HTTP %2, challenge missing. Is a CDN/WAF altering responses?"
+"%1: 401 with resource_metadata challenge, as connectors expect.","%1: 401 with resource_metadata challenge, as connectors expect."
+"%1: HTTP %2 — not reachable through the public URL. Is the endpoint enabled and the store reachable from this server?","%1: HTTP %2 — not reachable through the public URL. Is the endpoint enabled and the store reachable from this server?"
+"%1: HTTP %2 — not the expected JSON. If the web server handles /.well-known/ itself (e.g. for certificates), pass these paths to Magento.","%1: HTTP %2 — not the expected JSON. If the web server handles /.well-known/ itself (e.g. for certificates), pass these paths to Magento."
+"%1: OK (%2 = %3)","%1: OK (%2 = %3)"
+"%1: OK (issuer = %2)","%1: OK (issuer = %2)"
+"%username connected %client_name to %store_name.","%username connected %client_name to %store_name."
+"--expires-days must be a whole number of days (0 = never).","--expires-days must be a whole number of days (0 = never)."
+"<strong>Keep No</strong> unless you integrate your own MCP client: any OAuth client could then ask your staff for access.","<strong>Keep No</strong> unless you integrate your own MCP client: any OAuth client could then ask your staff for access."
+"<strong>Off by default.</strong> When Yes, order tools also return, <em>to tokens allowed to see personal data</em>, customer name, e-mail, phone, billing/shipping addresses and order comments, and that data is sent to the AI agent's model provider. IP addresses and payment details are never returned.","<strong>Off by default.</strong> When Yes, order tools also return, <em>to tokens allowed to see personal data</em>, customer name, e-mail, phone, billing/shipping addresses and order comments, and that data is sent to the AI agent's model provider. IP addresses and payment details are never returned."
+"Above this, the endpoint answers 429 until the minute is over. A token can have its own limit. 0 = no limit.","Above this, the endpoint answers 429 until the minute is over. A token can have its own limit. 0 = no limit."
+"Above this, wrong tokens from that IP get 429 and are no longer written to the audit log. Valid tokens are never blocked. Behind a proxy or CDN, make Magento see the client IP (trusted proxy headers), or all clients share one IP. 0 = no limit.","Above this, wrong tokens from that IP get 429 and are no longer written to the audit log. Valid tokens are never blocked. Behind a proxy or CDN, make Magento see the client IP (trusted proxy headers), or all clients share one IP. 0 = no limit."
+"Access Tokens","Access Tokens"
+"Admin Notifications","Admin Notifications"
+"Admin User","Admin User"
+"After you allow, you will be sent back to %1.","After you allow, you will be sent back to %1."
+"Allow Other Apps","Allow Other Apps"
+"Allow the app to","Allow the app to"
+"Allowed Apps","Allowed Apps"
+"Allowed Client Addresses","Allowed Client Addresses"
+"App Type","App Type"
+"At most %1 addresses or ranges per token.","At most %1 addresses or ranges per token."
+"Audit Log","Audit Log"
+"Change in configuration","Change in configuration"
+"Check connector setup","Check connector setup"
+"Choose at least one kind of data to share, or deny the request.","Choose at least one kind of data to share, or deny the request."
+"Claude (claude.ai, Claude Desktop, mobile)","Claude (claude.ai, Claude Desktop, mobile)"
+"Claude Code","Claude Code"
+"Comma-separated. These addresses get an e-mail for every new connection and for repeated failed logins (at most one per address and hour). Empty = no e-mails except the one above.","Comma-separated. These addresses get an e-mail for every new connection and for repeated failed logins (at most one per address and hour). Empty = no e-mails except the one above."
+"Connect %1","Connect %1"
+"Connect AI apps (OAuth consent)","Connect AI apps (OAuth consent)"
+"Connection #%1 does not exist.","Connection #%1 does not exist."
+"Connection Lifetime (Days)","Connection Lifetime (Days)"
+"Connection of %1 for %2 was revoked.","Connection of %1 for %2 was revoked."
+"Connector setup looks right for %1. Add ""%2"" as a custom connector in the AI app.","Connector setup looks right for %1. Add ""%2"" as a custom connector in the AI app."
+"Connectors (OAuth)","Connectors (OAuth)"
+"Connectors (claude.ai, Claude Desktop, ChatGPT)","Connectors (claude.ai, Claude Desktop, ChatGPT)"
+"Connectors are disabled (Configuration > MCP Server > Connectors), or the endpoint is off.","Connectors are disabled (Configuration > MCP Server > Connectors), or the endpoint is off."
+"Copy this token now. It is shown only once and cannot be recovered.","Copy this token now. It is shown only once and cannot be recovered."
+"Create Token","Create Token"
+"Data Connectors May Read","Data Connectors May Read"
+"Default Expiry (Days)","Default Expiry (Days)"
+"Default from configuration (MCP Server > Access Tokens). Prefer an expiry: a forgotten token should stop working by itself.","Default from configuration (MCP Server > Access Tokens). Prefer an expiry: a forgotten token should stop working by itself."
+"Disabled Tools","Disabled Tools"
+"Disabled: only the access tokens below work.","Disabled: only the access tokens below work."
+"E-mail the Person Who Connected","E-mail the Person Who Connected"
+"Empty = the limit in configuration (MCP Server > Rate Limits).","Empty = the limit in configuration (MCP Server > Rate Limits)."
+"Enable Connectors","Enable Connectors"
+"Enable MCP Endpoint","Enable MCP Endpoint"
+"Enable in configuration","Enable in configuration"
+"Endpoint URL and access token: <strong>HexaSync &gt; MCP Server</strong>.","Endpoint URL and access token: <strong>HexaSync &gt; MCP Server</strong>."
+"Endpoint URL","Endpoint URL"
+"Endpoint disabled","Endpoint disabled"
+"Endpoint enabled.","Endpoint enabled."
+"Example: connect Claude Code","Example: connect Claude Code"
+"Expiry must be at least 1 day.","Expiry must be at least 1 day."
+"Expose Customer Personal Data","Expose Customer Personal Data"
+"Failed Logins per Minute per IP","Failed Logins per Minute per IP"
+"Give each agent or person its own token, so you can revoke one without affecting the others.","Give each agent or person its own token, so you can revoke one without affecting the others."
+"How long a connection stays valid without the person logging in again (refresh token lifetime). Access tokens themselves last one hour.","How long a connection stays valid without the person logging in again (refresh token lifetime). Access tokens themselves last one hour."
+"IP addresses or CIDR ranges the token may be used from, comma-separated. Empty = any address. Behind a proxy or CDN, Magento must see the real client address first (see README, ""Going live"").","IP addresses or CIDR ranges the token may be used from, comma-separated. Empty = any address. Behind a proxy or CDN, Magento must see the real client address first (see README, ""Going live"")."
+"If you did not do this, revoke the connection in the admin under HexaSync > MCP Connections and change your admin password.","If you did not do this, revoke the connection in the admin under HexaSync > MCP Connections and change your admin password."
+"In %1 days","In %1 days"
+"It was created at %1. Only allow it if you yourself just added this store in the app. If someone sent you this link, press Deny.","It was created at %1. Only allow it if you yourself just added this store in the app. If someone sent you this link, press Deny."
+"Keep for (Days)","Keep for (Days)"
+"Keep this connection without logging in again (until it is revoked or expires)","Keep this connection without logging in again (until it is revoked or expires)"
+"Last Used","Last Used"
+"Leave all unchecked to allow every tool, including tools added by later versions. Tools disabled in configuration stay off for every token.","Leave all unchecked to allow every tool, including tools added by later versions. Tools disabled in configuration stay off for every token."
+"Leave all unchecked to allow every website. When limited, the token only sees orders, products, stocks and sources of these websites.","Leave all unchecked to allow every website. When limited, the token only sees orders, products, stocks and sources of these websites."
+"Leave all unchecked to share every website.","Leave all unchecked to share every website."
+"Lets staff add this store to AI apps (claude.ai, Claude Desktop, ChatGPT) as a connector: they paste the endpoint URL, log in with their Magento admin account and choose what the app may read. Connections are listed under <strong>HexaSync &gt; MCP Connections</strong>.","Lets staff add this store to AI apps (claude.ai, Claude Desktop, ChatGPT) as a connector: they paste the endpoint URL, log in with their Magento admin account and choose what the app may read. Connections are listed under <strong>HexaSync &gt; MCP Connections</strong>."
+"MCP Audit Log","MCP Audit Log"
+"MCP Connections (view and revoke all)","MCP Connections (view and revoke all)"
+"MCP Connections","MCP Connections"
+"MCP Server on %store_name: repeated failed logins from %ip","MCP Server on %store_name: repeated failed logins from %ip"
+"MCP Server","MCP Server"
+"MCP Server: %username connected %client_name to %store_name","MCP Server: %username connected %client_name to %store_name"
+"May Read","May Read"
+"May see customer personal data","May see customer personal data"
+"More than %limit requests with a wrong or missing token reached the MCP endpoint of %store_name within a minute from %ip (at %time). That address now gets 429 until the minute is over.","More than %limit requests with a wrong or missing token reached the MCP endpoint of %store_name within a minute from %ip (at %time). That address now gets 429 until the minute is over."
+"No MCP token with id %1.","No MCP token with id %1."
+"No active token: every request is refused (401).","No active token: every request is refused (401)."
+"Not an IP address or CIDR range: ""%1"". Examples: 203.0.113.9, 203.0.113.0/24, 2001:db8::/32.","Not an IP address or CIDR range: ""%1"". Examples: 203.0.113.9, 203.0.113.0/24, 2001:db8::/32."
+"Older rows are deleted every night by cron. 0 = keep forever.","Older rows are deleted every night by cron. 0 = keep forever."
+"Only takes effect while ""Expose Customer Personal Data"" is Yes in configuration. Leave unchecked unless this agent needs names, e-mails, phones or addresses.","Only takes effect while ""Expose Customer Personal Data"" is Yes in configuration. Leave unchecked unless this agent needs names, e-mails, phones or addresses."
+"Only these apps can ask staff for access. Apps are recognised by their OAuth callback addresses.","Only these apps can ask staff for access. Apps are recognised by their OAuth callback addresses."
+"Open the admin","Open the admin"
+"Personal Data","Personal Data"
+"Protocol error","Protocol error"
+"Publishes the OAuth discovery documents under /.well-known/ and the authorization endpoints under /beehexa-mcp/oauth/. Off: those paths answer 404 and only access tokens from HexaSync > MCP Server work.","Publishes the OAuth discovery documents under /.well-known/ and the authorization endpoints under /beehexa-mcp/oauth/. Off: those paths answer 404 and only access tokens from HexaSync > MCP Server work."
+"Rate Limits","Rate Limits"
+"Rate limit must be a whole number of requests per minute, at least 1.","Rate limit must be a whole number of requests per minute, at least 1."
+"Rate limit must be at least 1 request per minute.","Rate limit must be at least 1 request per minute."
+"Rate limited","Rate limited"
+"Read-only: no tool can create, change or delete store data.","Read-only: no tool can create, change or delete store data."
+"Record Requests","Record Requests"
+"Requests per Minute per Token","Requests per Minute per Token"
+"Requests per Minute","Requests per Minute"
+"Revoke connection","Revoke connection"
+"Security Contact E-mails","Security Contact E-mails"
+"See connections","See connections"
+"Selected tools are switched off for every token: they are not listed to agents and cannot be called. Tools added by later versions are on unless you select them here. Each token can be limited further.","Selected tools are switched off for every token: they are not listed to agents and cannot be called. Tools added by later versions are on unless you select them here. Each token can be limited further."
+"Show these events in the admin notification inbox (bell icon / System > Notifications).","Show these events in the admin notification inbox (bell icon / System > Notifications)."
+"Staff add the endpoint URL above as a custom connector in the AI app, log in with their admin account and choose what it may read.","Staff add the endpoint URL above as a custom connector in the AI app, log in with their admin account and choose what it may read."
+"Stay connected","Stay connected"
+"Store URL","Store URL"
+"That connection was already revoked.","That connection was already revoked."
+"The app can only read. Nothing in the store can be changed through this connection.","The app can only read. Nothing in the store can be changed through this connection."
+"The app can only read; nothing in the store can be changed through this connection.","The app can only read; nothing in the store can be changed through this connection."
+"The most a connection can be granted. Each person is further limited by their admin role, and chooses less when connecting.","The most a connection can be granted. Each person is further limited by their admin role, and chooses less when connecting."
+"The secure base URL is %1: AI apps only connect to https stores.","The secure base URL is %1: AI apps only connect to https stores."
+"The store builds OAuth URLs for %1 but the base URL is %2. The proxy passes a different Host header: forward the public host (Host or X-Forwarded-Host) or fix the base URL.","The store builds OAuth URLs for %1 but the base URL is %2. The proxy passes a different Host header: forward the public host (Host or X-Forwarded-Host) or fix the base URL."
+"The store builds http:// OAuth URLs (%1) although its base URL is https. The proxy terminates TLS: set Stores > Configuration > General > Web > Base URLs (Secure) > Offloader header to the header it sends (usually X-Forwarded-Proto) and make sure the proxy sets that header.","The store builds http:// OAuth URLs (%1) although its base URL is https. The proxy terminates TLS: set Stores > Configuration > General > Web > Base URLs (Secure) > Offloader header to the header it sends (usually X-Forwarded-Proto) and make sure the proxy sets that header."
+"This connection request has expired. Start again from the app.","This connection request has expired. Start again from the app."
+"This is usually a leaked token being tried, a misconfigured client, or a scan. Check HexaSync > MCP Audit Log and revoke any token you do not recognise.","This is usually a leaked token being tried, a misconfigured client, or a scan. Check HexaSync > MCP Audit Log and revoke any token you do not recognise."
+"This request was not started in this browser.","This request was not started in this browser."
+"This token will stop working immediately. Continue?","This token will stop working immediately. Continue?"
+"Time (ms)","Time (ms)"
+"Token ""%1"" was already revoked.","Token ""%1"" was already revoked."
+"Token ""%1"" was created.","Token ""%1"" was created."
+"Token ""%1"" was revoked. It no longer works.","Token ""%1"" was revoked. It no longer works."
+"Token ID","Token ID"
+"Token name must be 1-%1 characters.","Token name must be 1-%1 characters."
+"Tool error","Tool error"
+"Unknown tool(s): %1. Known: %2.","Unknown tool(s): %1. Known: %2."
+"Unknown website code(s): %1. Known: %2.","Unknown website code(s): %1. Known: %2."
+"Used when a token is created without choosing an expiry (admin form default, CLI without --expires-days). 0 = never expire. A token can still be created with another expiry or none.","Used when a token is created without choosing an expiry (admin form default, CLI without --expires-days). 0 = never expire. A token can still be created with another expiry or none."
+"User Agent","User Agent"
+"When a staff member connects an AI app, send them an e-mail about it (so a connection they did not make is noticed).","When a staff member connects an AI app, send them an e-mail about it (so a connection they did not make is noticed)."
+"When disabled, /beehexa-mcp answers 404 to everyone, even with a valid token.","When disabled, /beehexa-mcp answers 404 to everyone, even with a valid token."
+"Who called which tool, when, with which arguments and with what result. See HexaSync > MCP Audit Log.","Who called which tool, when, with which arguments and with what result. See HexaSync > MCP Audit Log."
+"Who hears about a new AI connection and about floods of failed logins on the endpoint.","Who hears about a new AI connection and about floods of failed logins on the endpoint."
+"You are connecting as %1.","You are connecting as %1."
+"You get at most one of these e-mails per address and hour.","You get at most one of these e-mails per address and hour."
+"Your admin role does not allow sharing any of the requested data.","Your admin role does not allow sharing any of the requested data."
+"e.g. Claude Code - Jane","e.g. Claude Code - Jane"
+"it answers 404 to everyone.","it answers 404 to everyone."
+"no source items","no source items"
+"not found","not found"
+"your admin role does not allow this","your admin role does not allow this"
+Allow,Allow
+App,App
+Arguments,Arguments
+ChatGPT,ChatGPT
+Connected,Connected
+Created,Created
+Deny,Deny
+Enabled.,Enabled.
+Error,Error
+Expires,Expires
+General,General
+HTTP,HTTP
+HexaSync,HexaSync
+ID,ID
+IP,IP
+Method,Method
+Name,Name
+Never,Never
+None,None
+Notifications,Notifications
+OK,OK
+Privacy,Privacy
+Reads,Reads
+Restrictions,Restrictions
+Result,Result
+Revoke,Revoke
+Revoked,Revoked
+Status,Status
+Time,Time
+Token,Token
+Tool,Tool
+Tools,Tools
+Unauthorized,Unauthorized
+Websites,Websites
+When,When
+nope,nope

@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # No Magento needed: syntax on every supported PHP, Magento Coding Standard (errors gate, warnings reported).
+  standard:
+    name: Lint + Magento Coding Standard (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Syntax check
+        run: |
+          set -e
+          find . -path ./dev -prune -o -path ./.github -prune -o -name '*.php' -print0 \
+            | xargs -0 -n1 -P4 php -l > /dev/null
+      - name: Install Magento Coding Standard
+        run: |
+          composer global config --no-plugins allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+          composer global require --no-interaction magento/magento-coding-standard
+          echo "$(composer global config bin-dir --absolute --quiet)" >> "$GITHUB_PATH"
+      - name: PHPCS (errors fail the job)
+        run: phpcs -n --standard=phpcs.xml.dist --report=summary
+      - name: PHPCS warnings (informational)
+        if: matrix.php == '8.3'
+        run: phpcs --standard=phpcs.xml.dist --report=summary || true
+
+  # Full checks against real Magento versions. Needs repo.magento.com keys in the repository secrets
+  # MAGENTO_PUBLIC_KEY / MAGENTO_PRIVATE_KEY; the job is skipped when they are absent (forks).
+  magento:
+    name: Magento ${{ matrix.magento }} / PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    if: ${{ vars.MAGENTO_CI == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { magento: '2.4.6-p9', php: '8.2' }
+          - { magento: '2.4.7-p6', php: '8.2' }
+          - { magento: '2.4.7-p6', php: '8.3' }
+          - { magento: '2.4.8-p3', php: '8.3' }
+          - { magento: '2.4.8-p3', php: '8.4' }
+    services:
+      mysql:
+        image: mariadb:10.6
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: magento
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=3s --health-retries=20
+      opensearch:
+        image: opensearchproject/opensearch:2.12.0
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: 'true'
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+        ports: ['9200:9200']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: module
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: bcmath, gd, intl, mbstring, pdo_mysql, soap, sockets, xsl, zip, sodium
+          ini-values: memory_limit=-1
+          coverage: none
+      - name: Create Magento project
+        env:
+          COMPOSER_AUTH: '{"http-basic":{"repo.magento.com":{"username":"${{ secrets.MAGENTO_PUBLIC_KEY }}","password":"${{ secrets.MAGENTO_PRIVATE_KEY }}"}}}'
+        run: |
+          composer create-project --no-interaction --no-install --repository-url=https://repo.magento.com/ \
+            magento/project-community-edition=${{ matrix.magento }} magento
+          cd magento
+          composer config --no-plugins allow-plugins.php-http/discovery true
+          composer config repositories.module path ../module
+          composer config --no-plugins --json extra.magento-deploystrategy '"copy"'
+          composer require --no-interaction --no-update beehexacorp/module-mcp-server:@dev
+          composer install --no-interaction --prefer-dist --no-progress
+      - name: Install Magento (no sample data)
+        working-directory: magento
+        run: |
+          php bin/magento setup:install --db-host=127.0.0.1 --db-name=magento --db-user=root --db-password=root \
+            --admin-firstname=CI --admin-lastname=Bot --admin-email=ci@example.test --admin-user=ci --admin-password=CiPassword123 \
+            --base-url=http://ci.example.test/ --backend-frontname=admin --search-engine=opensearch \
+            --opensearch-host=127.0.0.1 --opensearch-port=9200 --cleanup-database -n -q
+          php bin/magento module:enable Beehexa_Base Beehexa_McpServer -q
+          php bin/magento setup:upgrade -q
+      - name: Unit tests
+        working-directory: magento
+        run: vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist vendor/beehexacorp/module-mcp-server/Test/Unit
+      - name: PHPStan
+        working-directory: magento
+        run: vendor/bin/phpstan analyse --no-progress -c vendor/beehexacorp/module-mcp-server/phpstan.neon.dist
+      - name: Compile DI
+        working-directory: magento
+        run: php bin/magento setup:di:compile -q
