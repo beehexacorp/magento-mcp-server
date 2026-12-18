@@ -31,6 +31,21 @@ All are read-only (`readOnlyHint: true`).
   - Dates are converted to UTC correctly in any timezone.
   - Paginated (≤ 100 per page).
 
+### Going live (2026-12-18)
+
+- `GET /beehexa-mcp/health`: token-less status for uptime monitors; reports the OAuth issuer the store builds for the
+  request. **Check connector setup** fetches it and explains an `http://` issuer behind an https base URL (SSL
+  offloader header) or a host mismatch.
+- Static tokens: configurable default expiry (`beehexa_mcp/tokens/default_expiry_days`, 90; `--expires-days=0` =
+  never) and an optional allowed-address list (`--ips=`, admin form; IPv4/IPv6 and CIDR). A token used elsewhere
+  counts as a wrong token for that address (failed-login limit, audited with the reason).
+- Connections of an admin account are revoked when its password changes, it is deactivated or deleted
+  (`admin_user_save_after` / `admin_user_delete_after`).
+- Notifications: admin notification inbox entries and e-mails for a new connection (to the person who connected and
+  to optional security contacts) and for a flood of failed logins (once per IP per hour). Config group
+  `beehexa_mcp/notifications`.
+- README: "Going live" (SSL offloader header, client IP, Varnish pass, `/.well-known/`, WAF/bot rules, monitoring).
+
 ### Endpoint and protocol
 
 - `POST /beehexa-mcp` on the official PHP SDK `mcp/sdk` 0.10. Serves both protocol eras without sessions:

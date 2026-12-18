@@ -27,6 +27,7 @@ to Magento 2 at `https://<your-store>/beehexa-mcp`. Two ways to connect:
 - [Permissions: how the three layers combine](#permissions-how-the-three-layers-combine)
 - [Personal data](#personal-data)
 - [Audit log and rate limits](#audit-log-and-rate-limits)
+- [Going live: proxies, CDNs, caches, monitoring](#going-live-proxies-cdns-caches-monitoring)
 - [Configuration reference](#configuration-reference)
 - [Admin pages, ACL and CLI](#admin-pages-acl-and-cli)
 - [Security notes](#security-notes)
@@ -202,11 +203,12 @@ php bin/magento beehexa:mcp:token:revoke <id>
 | Setting | CLI | Effect |
 |---|---|---|
 | Name | argument | Shown in the token list and the audit log |
-| Expiry | `--expires-days=N` | 401 afterwards. Default: never |
+| Expiry | `--expires-days=N` | 401 afterwards. Default: the configured default (90 days); `0` = never |
 | Tools | `--tools=a,b` | Only these are listed and callable. Default: all |
 | Websites | `--websites=base,eu` | Orders, products, stocks and sources of these websites only. Default: all |
 | Personal data | `--allow-pii` | May see customer data, only while the store's personal-data switch is on. Default: no |
 | Rate limit | `--rate-limit=N` | Requests per minute. Default: the configured limit (60) |
+| Allowed addresses | `--ips=a,b/24` | IPs / CIDR ranges (IPv4 and IPv6) the token may be used from; elsewhere it counts as a wrong token. Default: any |
 
 Give every client its own token so one can be revoked without touching the others. Revoking takes effect
 immediately (the row stays for the audit trail). A website-limited token cannot tell other websites exist: their
@@ -248,6 +250,69 @@ error `-32029` on the MCP endpoint). A valid token is never blocked by someone e
 Magento cache in fixed one-minute windows and may overshoot slightly under heavy concurrency. Behind a proxy or
 CDN, configure Magento to see the real client IP, or every client shares one IP for the failed-login limit.
 
+## Going live: proxies, CDNs, caches, monitoring
+
+Everything below is about the infrastructure in front of Magento. Run **Check connector setup** (`HexaSync > MCP
+Server`) after each change: it fetches `/beehexa-mcp/health` and the discovery documents through the public URL and
+names the setting to fix.
+
+**1. TLS termination (load balancer, Cloudflare, nginx in front of Varnish).** Magento only knows a request was
+https if the proxy tells it. Set `Stores > Configuration > General > Web > Base URLs (Secure) > Offloader header`
+to the header your proxy sends (usually `X-Forwarded-Proto`) and make sure the proxy sets it. Otherwise the OAuth
+issuer and all discovery URLs come out as `http://…`, and connectors refuse them. The health endpoint shows the
+issuer the store is building:
+
+```bash
+curl -s https://shop.example/beehexa-mcp/health
+# {"status":"ok","time":"…","endpoint":"/beehexa-mcp","connectors":true,"issuer":"https://shop.example"}
+```
+
+**2. Client IP.** Failed-login limits, per-token address allowlists, the audit log and the flood alert use the IP
+Magento sees. Behind a proxy that is the proxy's address unless the web server restores the real one. For nginx:
+
+```nginx
+# nginx behind Cloudflare: trust CF-Connecting-IP from Cloudflare's ranges only
+set_real_ip_from 173.245.48.0/20;   # …all of https://www.cloudflare.com/ips/
+real_ip_header CF-Connecting-IP;
+# behind your own load balancer: set_real_ip_from <lb-ip>; real_ip_header X-Forwarded-For; real_ip_recursive on;
+```
+
+**3. Varnish / full-page cache.** The MCP endpoint is `POST` and never cached, but the discovery documents are
+`GET`. Pass the whole prefix so nothing is served from or stored in the cache:
+
+```vcl
+sub vcl_recv {
+    if (req.url ~ "^/beehexa-mcp" || req.url ~ "^/\.well-known/(oauth-|openid-)") {
+        return (pass);
+    }
+}
+```
+
+**4. `/.well-known/` handled by the web server.** Some nginx configs serve `/.well-known/` from disk (ACME
+challenges). Keep that for `acme-challenge` only and let the rest reach Magento:
+
+```nginx
+location ^~ /.well-known/acme-challenge/ { root /var/www/letsencrypt; }
+# everything else under /.well-known/ falls through to the Magento front controller
+```
+
+**5. WAF, bot protection, geo-blocking.** The AI app's servers fetch `/.well-known/oauth-*` and call
+`/beehexa-mcp` from their own network, with a non-browser user agent. Cloudflare *Bot Fight Mode*, managed
+challenges and country blocks will stop them. Add a rule that **skips** bot protection and challenges for
+`/beehexa-mcp*` and `/.well-known/oauth-*`. Both apps publish their egress IP ranges if you prefer an allowlist.
+
+**6. Uptime monitoring.** Point your monitor at `GET /beehexa-mcp/health` (no token; `200` with `"status":"ok"`).
+It answers `404` when the endpoint is disabled, exactly like the endpoint itself.
+
+**7. Notifications.** `Stores > Configuration > … > MCP Server > Notifications`: new connections and floods of
+failed logins go to the admin notification inbox, the person who connected gets an e-mail, and optional security
+contact addresses get both (at most one flood e-mail per address and hour). Magento's e-mail sending must work
+(`Stores > Configuration > Advanced > System > Mail Sending Settings`).
+
+**8. Tokens for servers.** Give static tokens an expiry (the default is 90 days) and, when the client has a fixed
+address, an allowed-address list. Prefer connectors for people: a connection ends by itself when the admin's
+password changes, the account is deactivated or deleted, or the connection lifetime passes.
+
 ## Configuration reference
 
 `Stores > Configuration > Beehexa > MCP Server` (default scope only).
@@ -257,10 +322,14 @@ CDN, configure Magento to see the real client IP, or every client shares one IP 
 | `beehexa_mcp/general/enabled` | `0` | Endpoint on/off (off → 404 for everyone, connectors included) |
 | `beehexa_mcp/privacy/expose_pii` | `0` | Allow customer personal data for callers that may see it |
 | `beehexa_mcp/tools/disabled` | — | Tools switched off for every caller (comma-separated) |
+| `beehexa_mcp/tokens/default_expiry_days` | `90` | Expiry of a new token when none is chosen; `0` = never |
 | `beehexa_mcp/limits/requests_per_minute` | `60` | Default per-token limit; `0` = none |
 | `beehexa_mcp/limits/failed_auth_per_minute` | `20` | Wrong tokens per IP before 429; `0` = none |
 | `beehexa_mcp/audit/enabled` | `1` | Record requests |
 | `beehexa_mcp/audit/retention_days` | `90` | Days to keep audit rows; `0` = forever |
+| `beehexa_mcp/notifications/admin_inbox` | `1` | New connections and failed-login floods in the admin notification inbox |
+| `beehexa_mcp/notifications/email_on_connect` | `1` | E-mail the admin who connected an AI app |
+| `beehexa_mcp/notifications/security_email` | — | Addresses that get every security notification (comma-separated) |
 | `beehexa_mcp/oauth/enabled` | `0` | Connectors (OAuth) on/off |
 | `beehexa_mcp/oauth/apps` | `claude,chatgpt,claude_code` | Apps allowed to connect |
 | `beehexa_mcp/oauth/allow_other_apps` | `0` | Let unknown OAuth clients ask for access |
@@ -306,15 +375,19 @@ CLI: `beehexa:mcp:token:create|list|revoke` (see [Access tokens](#access-tokens)
 - **Known, by design**: the redirect from `/beehexa-mcp/oauth/authorize` to the consent page reveals the admin
   path to anyone who can register a client. It cannot be hidden (the person's browser has to get there); do not
   treat the admin path as a secret — Magento does not either. `authorize` is rate limited per IP.
-- **Behind a CDN/WAF**: make sure `/.well-known/oauth-*` and `/beehexa-mcp/*` reach Magento unmodified, and that
-  the AI app's servers can reach the store (claude.ai publishes its egress IP ranges).
+- **Behind a CDN/WAF**: see [Going live](#going-live-proxies-cdns-caches-monitoring).
+- **Account changes end connections**: a changed admin password, a deactivated or deleted account revokes every
+  connection of that admin at once (observer on the admin user model), not only on the next request.
 
 ## Troubleshooting
 
 | Symptom | Likely cause / what to do |
 |---|---|
 | `/beehexa-mcp` answers 404 | Endpoint disabled (`General > Enable MCP Endpoint`), or the request came for a host that is not a store base URL. |
-| 401 with a valid token | Token revoked or expired (`token:list`), or — for a connection — the admin account was deactivated, lost the *Connect AI apps* permission, or the connection was revoked (`MCP Connections`). |
+| 401 with a valid token | Token revoked or expired (`token:list`), used from an address outside its allowlist, or — for a connection — the admin account was deactivated, deleted or its password changed, lost the *Connect AI apps* permission, or the connection was revoked (`MCP Connections`). |
+| **Check connector setup**: "builds http:// OAuth URLs" | The proxy terminates TLS and Magento does not know: set the SSL offloader header ([Going live](#going-live-proxies-cdns-caches-monitoring), step 1). |
+| Every client shares one IP in the audit log / gets 429 together | Magento sees the proxy's address: restore the client IP in the web server ([Going live](#going-live-proxies-cdns-caches-monitoring), step 2). |
+| No e-mail after connecting | Magento mail sending disabled or not configured; the inbox entry (bell icon) is written regardless. |
 | 429 | Over the per-minute limit; wait `Retry-After` seconds, or raise the limit / give the token its own. |
 | claude.ai: "Couldn't reach the MCP server" | Discovery documents not served — run **Check connector setup**; the web server handles `/.well-known/` itself; the store is not reachable from Anthropic's servers; a WAF blocks them. |
 | App says the connection failed right after login | The admin login is on a different domain than the store and the browser blocked the cookie/redirect chain; or the consent request expired (10 minutes) — start again from the app. |

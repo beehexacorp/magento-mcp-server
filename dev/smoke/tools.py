@@ -191,15 +191,17 @@ if {"get_invoice", "get_shipment", "get_creditmemo"} <= set(names):
     check("list_invoices default 7 days -> yesterday's invoice only (days10 outside)",
           sc and [i["order_increment_id"] for i in sc["invoices"]] == [y["increment_id"]] and "items" not in sc["invoices"][0], sc)
     res, sc = result("list_invoices", {"date_from": day(12), "date_to": day(8)})
-    check("list_invoices window around day 10 -> days10's invoice",
-          sc and [i["order_increment_id"] for i in sc["invoices"]] == [d10["increment_id"]], sc)
+    # Only fixture orders are asserted: sample-data documents may drift into this window as days pass.
+    ids = [i["order_increment_id"] for i in sc["invoices"]] if sc else []
+    check("list_invoices window around day 10 -> days10's invoice, not yesterday's",
+          d10["increment_id"] in ids and y["increment_id"] not in ids, sc)
     res, sc = result("list_invoices", {"status": "canceled"})
     check("list_invoices status=canceled -> none", sc and sc["total_count"] == 0, sc)
     res, err = result("list_invoices", {"status": "bogus"})
     check("list_invoices unknown status -> invalid-params (enum)", res is None and err["code"] == -32602, err)
     res, sc = result("list_shipments", {"date_from": day(12), "date_to": day(8)})
-    check("list_shipments window around day 10 -> the tracked shipment",
-          sc and len(sc["shipments"]) == 1 and sc["shipments"][0]["tracks"][0]["track_number"] == "FIX-TRACK-10", sc)
+    tracks = [t["track_number"] for sh in (sc["shipments"] if sc else []) for t in sh["tracks"]]
+    check("list_shipments window around day 10 -> the tracked shipment", tracks == ["FIX-TRACK-10"], sc)
     res, sc = result("list_creditmemos", {"status": "refunded"})
     check("list_creditmemos refunded last 7 days -> yesterday's memo",
           sc and [c["order_increment_id"] for c in sc["creditmemos"]] == [y["increment_id"]], sc)
