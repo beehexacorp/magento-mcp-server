@@ -15,6 +15,7 @@ use Beehexa\McpServer\Model\OAuth\ClientRepository;
 use Beehexa\McpServer\Model\OAuth\GrantRepository;
 use Beehexa\McpServer\Model\OAuth\Scope;
 use Beehexa\McpServer\Model\Config;
+use Beehexa\McpServer\Model\Notification\Notifier;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Backend\Model\Auth\Session as AdminSession;
@@ -48,7 +49,8 @@ class Consent extends Action implements HttpGetActionInterface, HttpPostActionIn
         private readonly AdminScopes $adminScopes,
         private readonly AdminSession $adminSession,
         private readonly TokenOptions $tokenOptions,
-        private readonly Config $config
+        private readonly Config $config,
+        private readonly Notifier $notifier
     ) {
         parent::__construct($context);
     }
@@ -122,6 +124,9 @@ class Consent extends Action implements HttpGetActionInterface, HttpPostActionIn
         $user = $this->adminSession->getUser();
         $grant = $this->grants->create((int)$user->getId(), (string)$user->getUserName(), $client, $request->issuer, $chosen, $websites);
         $code = $this->requests->consent($request, $grant->id);
+        // Admin home, not a deep link: admin URLs carry a per-session secret key, so a stored one would be refused.
+        $adminHome = rtrim((string)$this->_backendUrl->getBaseUrl(), '/') . '/' . $this->_backendUrl->getAreaFrontName() . '/';
+        $this->notifier->connectionCreated($grant, (string)$user->getEmail() ?: null, $adminHome);
 
         return $this->back(Authorize::withQuery($request->redirectUri, [
             'code' => $code, 'iss' => $request->issuer,

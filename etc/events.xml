@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <!-- Global (not adminhtml only): admin accounts are also saved from the CLI and from password-reset pages. -->
+    <event name="admin_user_save_after">
+        <observer name="beehexa_mcp_revoke_grants_on_account_change" instance="Beehexa\McpServer\Observer\RevokeGrantsOnAccountChange"/>
+    </event>
+    <event name="admin_user_delete_after">
+        <observer name="beehexa_mcp_revoke_grants_on_account_delete" instance="Beehexa\McpServer\Observer\RevokeGrantsOnAccountChange"/>
+    </event>
+</config>

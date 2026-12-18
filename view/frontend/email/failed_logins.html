@@ -1,0 +1,14 @@
+<!--@subject {{trans "MCP Server on %store_name: repeated failed logins from %ip" store_name=$store_name ip=$ip}} @-->
+<!--@vars {
+"var ip":"Client IP",
+"var limit":"Failed logins per minute",
+"var time":"Time",
+"var store_name":"Store name"
+} @-->
+{{template config_path="design/email/header_template"}}
+
+<p>{{trans "More than %limit requests with a wrong or missing token reached the MCP endpoint of %store_name within a minute from %ip (at %time). That address now gets 429 until the minute is over." limit=$limit store_name=$store_name ip=$ip time=$time}}</p>
+<p>{{trans "This is usually a leaked token being tried, a misconfigured client, or a scan. Check HexaSync > MCP Audit Log and revoke any token you do not recognise."}}</p>
+<p>{{trans "You get at most one of these e-mails per address and hour."}}</p>
+
+{{template config_path="design/email/footer_template"}}

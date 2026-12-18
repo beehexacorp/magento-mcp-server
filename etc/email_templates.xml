@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Email:etc/email_templates.xsd">
+    <template id="beehexa_mcp_connection_created" label="MCP Server: New AI Connection" file="connection_created.html" type="html" module="Beehexa_McpServer" area="frontend"/>
+    <template id="beehexa_mcp_failed_logins" label="MCP Server: Repeated Failed Logins" file="failed_logins.html" type="html" module="Beehexa_McpServer" area="frontend"/>
+</config>

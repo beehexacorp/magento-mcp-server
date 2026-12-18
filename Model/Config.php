@@ -26,6 +26,9 @@ class Config
     public const XML_PATH_OAUTH_ALLOW_OTHER_APPS = 'beehexa_mcp/oauth/allow_other_apps';
     public const XML_PATH_OAUTH_MAX_SCOPES = 'beehexa_mcp/oauth/max_scopes';
     public const XML_PATH_OAUTH_REFRESH_DAYS = 'beehexa_mcp/oauth/refresh_token_days';
+    public const XML_PATH_NOTIFY_ADMIN_INBOX = 'beehexa_mcp/notifications/admin_inbox';
+    public const XML_PATH_NOTIFY_EMAIL_ON_CONNECT = 'beehexa_mcp/notifications/email_on_connect';
+    public const XML_PATH_NOTIFY_SECURITY_EMAIL = 'beehexa_mcp/notifications/security_email';
 
     public function __construct(private readonly ScopeConfigInterface $scopeConfig)
     {
@@ -113,6 +116,26 @@ class Config
     public function getOAuthRefreshTokenDays(): int
     {
         return max(1, (int)$this->scopeConfig->getValue(self::XML_PATH_OAUTH_REFRESH_DAYS));
+    }
+
+    /** Admin Notification inbox entries for new connections and failed-login floods. */
+    public function isAdminInboxEnabled(): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_PATH_NOTIFY_ADMIN_INBOX);
+    }
+
+    /** E-mail the admin who just connected an AI app. */
+    public function isEmailOnConnectEnabled(): bool
+    {
+        return $this->scopeConfig->isSetFlag(self::XML_PATH_NOTIFY_EMAIL_ON_CONNECT);
+    }
+
+    /**
+     * @return list<string> addresses that get every security notification (new connection, failed-login flood)
+     */
+    public function getSecurityEmails(): array
+    {
+        return array_values(array_filter($this->list(self::XML_PATH_NOTIFY_SECURITY_EMAIL), static fn (string $e): bool => filter_var($e, FILTER_VALIDATE_EMAIL) !== false));
     }
 
     /**

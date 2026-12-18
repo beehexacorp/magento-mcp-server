@@ -18,6 +18,7 @@ use Beehexa\McpServer\Model\Http\JsonRpcBodyParser;
 use Beehexa\McpServer\Model\Http\Psr7Bridge;
 use Beehexa\McpServer\Model\Http\RateLimiter;
 use Beehexa\McpServer\Model\Mcp\ServerFactory;
+use Beehexa\McpServer\Model\Notification\Notifier;
 use Beehexa\McpServer\Model\OAuth\Issuer;
 use Beehexa\McpServer\Model\OAuth\Metadata;
 use Beehexa\McpServer\Model\OAuth\RequestAuthorizer;
@@ -70,7 +71,8 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         private readonly Issuer $issuer,
         private readonly Metadata $metadata,
         private readonly RequestAuthorizer $requestAuthorizer,
-        private readonly IpAllowlist $ipAllowlist
+        private readonly IpAllowlist $ipAllowlist,
+        private readonly Notifier $notifier
     ) {
     }
 
@@ -97,6 +99,8 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         if ($token === null || $wrongAddress) {
             $retryAfter = $this->limit('authfail:' . $ip, $this->config->getFailedAuthPerMinute());
             if ($retryAfter > 0) {
+                $this->notifier->failedLoginFlood($ip, $this->config->getFailedAuthPerMinute()); // once per IP per hour
+
                 return $this->tooManyRequests($retryAfter); // not audited: that is what a flood wants
             }
             $this->auditLogger->unauthorized($ip, $userAgent, 401, $startedAt, $wrongAddress ? 'Token not allowed from this address' : 'Unauthorized');

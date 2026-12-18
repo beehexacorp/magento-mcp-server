@@ -7,6 +7,9 @@
     <module name="Beehexa_McpServer">
         <sequence>
             <module name="Beehexa_Base"/>
+            <module name="Magento_AdminNotification"/>
+            <module name="Magento_Email"/>
+            <module name="Magento_User"/>
         </sequence>
     </module>
 </config>

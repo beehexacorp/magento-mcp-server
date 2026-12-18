@@ -1,0 +1,23 @@
+<!--@subject {{trans "MCP Server: %username connected %client_name to %store_name" username=$username client_name=$client_name store_name=$store_name}} @-->
+<!--@vars {
+"var username":"Admin user",
+"var client_name":"AI app",
+"var scopes":"Data the app may read",
+"var websites":"Websites",
+"var created_at":"Time",
+"var connections_url":"Connections page",
+"var store_name":"Store name"
+} @-->
+{{template config_path="design/email/header_template"}}
+
+<p>{{trans "%username connected %client_name to %store_name." username=$username client_name=$client_name store_name=$store_name}}</p>
+<table>
+    <tr><td><strong>{{trans "Reads"}}</strong></td><td>{{var scopes}}</td></tr>
+    <tr><td><strong>{{trans "Websites"}}</strong></td><td>{{var websites}}</td></tr>
+    <tr><td><strong>{{trans "When"}}</strong></td><td>{{var created_at}}</td></tr>
+</table>
+<p>{{trans "The app can only read; nothing in the store can be changed through this connection."}}</p>
+<p>{{trans "If you did not do this, revoke the connection in the admin under HexaSync > MCP Connections and change your admin password."}}
+{{depend connections_url}}<br/><a href="{{var connections_url}}">{{trans "Open the admin"}}</a>{{/depend}}</p>
+
+{{template config_path="design/email/footer_template"}}

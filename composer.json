@@ -25,6 +25,9 @@
         "php": "^8.2",
         "magento/framework": ">=102",
         "beehexacorp/magento-base": "^2.4",
+        "magento/module-admin-notification": "*",
+        "magento/module-email": "*",
+        "magento/module-user": "*",
         "mcp/sdk": "0.10.*"
     },
     "config": {

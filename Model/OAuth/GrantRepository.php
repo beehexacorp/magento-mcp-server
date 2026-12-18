@@ -87,6 +87,23 @@ class GrantRepository
         return $revoked;
     }
 
+    /**
+     * Ends every active connection of an admin account (password changed, deactivated, deleted).
+     *
+     * @return int connections revoked
+     */
+    public function revokeAllForUser(int $adminUserId): int
+    {
+        $count = 0;
+        foreach ($this->getList($adminUserId) as $grant) {
+            if (!$grant->isRevoked() && $this->revoke($grant->id)) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
     /** Records use, at most once a minute. */
     public function touch(Grant $grant): void
     {

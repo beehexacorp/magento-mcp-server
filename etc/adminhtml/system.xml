@@ -70,6 +70,25 @@
                     <comment>Older rows are deleted every night by cron. 0 = keep forever.</comment>
                 </field>
             </group>
+            <group id="notifications" translate="label comment" type="text" sortOrder="55" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Notifications</label>
+                <comment>Who hears about a new AI connection and about floods of failed logins on the endpoint.</comment>
+                <field id="admin_inbox" translate="label comment" type="select" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Admin Notifications</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>Show these events in the admin notification inbox (bell icon / System &gt; Notifications).</comment>
+                </field>
+                <field id="email_on_connect" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>E-mail the Person Who Connected</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>When a staff member connects an AI app, send them an e-mail about it (so a connection they did not make is noticed).</comment>
+                </field>
+                <field id="security_email" translate="label comment" type="text" sortOrder="30" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Security Contact E-mails</label>
+                    <validate>validate-emails</validate>
+                    <comment>Comma-separated. These addresses get an e-mail for every new connection and for repeated failed logins (at most one per address and hour). Empty = no e-mails except the one above.</comment>
+                </field>
+            </group>
             <group id="oauth" translate="label comment" type="text" sortOrder="60" showInDefault="1" showInWebsite="0" showInStore="0">
                 <label>Connectors (OAuth)</label>
                 <comment><![CDATA[Lets staff add this store to AI apps (claude.ai, Claude Desktop, ChatGPT) as a connector: they paste the endpoint URL, log in with their Magento admin account and choose what the app may read. Connections are listed under <strong>HexaSync &gt; MCP Connections</strong>.]]></comment>

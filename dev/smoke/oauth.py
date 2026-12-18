@@ -22,12 +22,19 @@ COMPOSE_DIR = sys.argv[2] if len(sys.argv) > 2 else "/srv/magento/mcp-dev"
 failures = 0
 
 
-def magento(*args):
-    out = subprocess.run(["docker", "compose", "exec", "-T", "php", "php", "bin/magento", *args], cwd=COMPOSE_DIR,
+MODULE = "dev-modules/magento-mcp-server"
+
+
+def php(*args):
+    out = subprocess.run(["docker", "compose", "exec", "-T", "php", "php", *args], cwd=COMPOSE_DIR,
                          capture_output=True, text=True)
     if out.returncode != 0:
-        raise RuntimeError(f"bin/magento {args[0]} failed: {out.stdout}{out.stderr}")
+        raise RuntimeError(f"php {args[0]} failed: {out.stdout}{out.stderr}")
     return out.stdout
+
+
+def magento(*args):
+    return php("bin/magento", *args)
 
 
 def http(method, path, data=None, headers=None):
@@ -297,6 +304,22 @@ def flow_section():
     params, verifier, _ = consent_flow(client_id, "orders:read inventory:read offline_access", user, password)
     status, t = token_request({"grant_type": "authorization_code", "code": params["code"], "code_verifier": verifier, "redirect_uri": REDIRECT, "client_id": client_id})
     check("new connection works", status == 200 and mcp(t["access_token"], "ping")[0] == 200, (status, t))
+    note = sql("SELECT title, severity, is_read FROM adminnotification_inbox WHERE title LIKE 'MCP Server: % connected %' ORDER BY notification_id DESC LIMIT 1")
+    check("consent adds an admin notification naming the user and the app",
+          bool(note) and user in note[0]["title"] and "Smoke Claude" in note[0]["title"] and int(note[0]["severity"]) == 4, note)
+    # Deactivating the account ends the connection for good: reactivating does not bring it back.
+    php(f"{MODULE}/dev/fixtures/admin-active.php", user, "0")
+    try:
+        check("deactivated admin: access token -> 401", mcp(t["access_token"], "ping")[0] == 401)
+    finally:
+        php(f"{MODULE}/dev/fixtures/admin-active.php", user, "1")
+    g = sql("SELECT revoked_at FROM beehexa_mcp_oauth_grant WHERE username = ? ORDER BY grant_id DESC LIMIT 1", user)
+    check("…the connection itself is revoked (stays dead after reactivation)",
+          bool(g) and g[0]["revoked_at"] is not None and mcp(t["access_token"], "ping")[0] == 401
+          and token_request({"grant_type": "refresh_token", "refresh_token": t["refresh_token"], "client_id": client_id})[0] == 400, g)
+    params, verifier, _ = consent_flow(client_id, "orders:read inventory:read offline_access", user, password)
+    status, t = token_request({"grant_type": "authorization_code", "code": params["code"], "code_verifier": verifier, "redirect_uri": REDIRECT, "client_id": client_id})
+    check("reactivated admin can connect again", status == 200 and mcp(t["access_token"], "ping")[0] == 200, (status, t))
     status, r = mcp(t["access_token"], "tools/list")
     meta = {x["name"]: x.get("_meta", {}).get("securitySchemes") for x in r["result"]["tools"]} if status == 200 else {}
     check("tools/list carries _meta.securitySchemes with the tool's scope",
