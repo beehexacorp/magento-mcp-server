@@ -6,14 +6,14 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Tool\SalesDocument\Kind;
 
-use Beehexa\McpServer\Model\Tool\SalesDocument\DocumentKind;
+use Beehexa\McpServer\Model\Tool\SalesDocument\DocumentKindInterface;
 use Magento\Framework\Api\SearchCriteriaInterface;
 use Magento\Framework\Api\SearchResultsInterface;
 use Magento\Sales\Api\CreditmemoRepositoryInterface;
 use Magento\Sales\Api\Data\CreditmemoInterface;
 use Magento\Sales\Model\Order\Creditmemo;
 
-class CreditmemoKind implements DocumentKind
+class CreditmemoKind implements DocumentKindInterface
 {
     use LineItems;
 

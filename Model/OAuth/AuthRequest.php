@@ -9,7 +9,7 @@ namespace Beehexa\McpServer\Model\OAuth;
 /**
  * A pending (or consented) authorization request.
  */
-final class AuthRequest
+class AuthRequest
 {
     /**
      * @param list<string> $scopes requested scopes

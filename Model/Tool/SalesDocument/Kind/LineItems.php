@@ -6,7 +6,6 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Tool\SalesDocument\Kind;
 
-
 /**
  * Line items of invoices, shipments and credit memos share the same allowlist.
  */

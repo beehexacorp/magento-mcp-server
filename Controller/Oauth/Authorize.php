@@ -159,7 +159,7 @@ class Authorize extends AbstractOAuth implements HttpGetActionInterface
     private function errorPage(string $message): Raw
     {
         $html = '<!doctype html><meta charset="utf-8"><title>Cannot connect</title>'
-            . '<p style="font-family:sans-serif;margin:3em">' . htmlspecialchars($message, ENT_QUOTES) . '</p>';
+            . '<p style="font-family:sans-serif;margin:3em">' . $this->context->escaper->escapeHtml($message) . '</p>';
 
         return $this->noCache($this->context->rawFactory->create()->setHttpResponseCode(400)
             ->setHeader('Content-Type', 'text/html; charset=utf-8', true)->setContents($html));

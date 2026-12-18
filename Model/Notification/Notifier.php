@@ -40,6 +40,7 @@ class Notifier
     }
 
     /**
+     * @param Grant $grant
      * @param string|null $ownerEmail e-mail of the admin who connected
      * @param string $adminUrl admin home URL for the e-mail ('' = none); the inbox entry carries no link because
      *                         admin links need a per-session secret key
@@ -108,6 +109,7 @@ class Notifier
     }
 
     /**
+     * @param string $template
      * @param list<string> $recipients
      * @param array<string, string> $vars
      */
@@ -141,7 +143,7 @@ class Notifier
             }
             $this->cache->save('1', $key, [], $ttl);
         } catch (\Throwable) {
-            // No cache: better one alert too many than none.
+            return true; // no cache: better one alert too many than none
         }
 
         return true;

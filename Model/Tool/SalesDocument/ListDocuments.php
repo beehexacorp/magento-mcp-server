@@ -18,7 +18,7 @@ use Mcp\Server\Exception\ToolCallException;
 
 /**
  * list_invoices / list_shipments / list_creditmemos: documents in a bounded store-local date window,
- * newest first, optionally by status and store view. Which kind is decided by DI (DocumentKind).
+ * newest first, optionally by status and store view. Which kind is decided by DI (DocumentKindInterface).
  */
 class ListDocuments implements ToolInterface
 {
@@ -26,7 +26,7 @@ class ListDocuments implements ToolInterface
     private const DEFAULT_PAGE_SIZE = 20;
 
     public function __construct(
-        private readonly DocumentKind $kind,
+        private readonly DocumentKindInterface $kind,
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
         private readonly SortOrderBuilder $sortOrderBuilder,
         private readonly SalesDocumentMapper $mapper,
@@ -107,8 +107,8 @@ class ListDocuments implements ToolInterface
         $pageSize = max(1, min(self::MAX_PAGE_SIZE, $page_size));
 
         $this->searchCriteriaBuilder
-            ->addFilter(DocumentKind::CREATED_AT, $range['from_utc'], 'gteq')
-            ->addFilter(DocumentKind::CREATED_AT, $range['to_utc_exclusive'], 'lt');
+            ->addFilter(DocumentKindInterface::CREATED_AT, $range['from_utc'], 'gteq')
+            ->addFilter(DocumentKindInterface::CREATED_AT, $range['to_utc_exclusive'], 'lt');
         $status = $status === null ? null : trim($status);
         if ($status !== null && $status !== '') {
             $value = array_search($status, $this->kind->statusLabels(), true);
@@ -122,12 +122,12 @@ class ListDocuments implements ToolInterface
             $this->searchCriteriaBuilder->addFilter($this->kind->statusField(), $value);
         }
         if ($storeId !== null) {
-            $this->searchCriteriaBuilder->addFilter(DocumentKind::STORE_ID, $storeId);
+            $this->searchCriteriaBuilder->addFilter(DocumentKindInterface::STORE_ID, $storeId);
         } elseif (($scopeStores = $this->scopeGuard->storeIdsFilter()) !== null) {
-            $this->searchCriteriaBuilder->addFilter(DocumentKind::STORE_ID, $scopeStores ?: [-1], 'in');
+            $this->searchCriteriaBuilder->addFilter(DocumentKindInterface::STORE_ID, $scopeStores ?: [-1], 'in');
         }
         $criteria = $this->searchCriteriaBuilder
-            ->addSortOrder($this->sortOrderBuilder->setField(DocumentKind::CREATED_AT)->setDescendingDirection()->create())
+            ->addSortOrder($this->sortOrderBuilder->setField(DocumentKindInterface::CREATED_AT)->setDescendingDirection()->create())
             ->setPageSize($pageSize)
             ->setCurrentPage($page)
             ->create();

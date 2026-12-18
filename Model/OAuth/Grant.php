@@ -9,7 +9,7 @@ namespace Beehexa\McpServer\Model\OAuth;
 /**
  * A connection: one admin user's consent for one client, with the scopes and websites they chose.
  */
-final class Grant
+class Grant
 {
     /**
      * @param list<string> $scopes

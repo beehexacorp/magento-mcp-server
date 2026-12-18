@@ -72,10 +72,8 @@ $primaryUrl = $block->getPrimaryEndpointUrl();
                       id="beehexa-mcp-issued-token" value="<?= $escaper->escapeHtmlAttr($issued) ?>"/></p>
             <?= /* @noEscape */ $secureRenderer->renderEventListenerAsTag('onclick', 'this.select()', '#beehexa-mcp-issued-token') ?>
             <p><?= $escaper->escapeHtml(__('Example: connect Claude Code')) ?></p>
-            <pre style="white-space:pre-wrap"><?= $escaper->escapeHtml(
-                'claude mcp add --transport http magento ' . $primaryUrl
-                . ' --header "Authorization: Bearer ' . $issued . '"'
-            ) ?></pre>
+            <?php $example = 'claude mcp add --transport http magento ' . $primaryUrl . ' --header "Authorization: Bearer ' . $issued . '"'; ?>
+            <pre style="white-space:pre-wrap"><?= $escaper->escapeHtml($example) ?></pre>
         <?php endif; ?>
 
         <?php $tokens = $block->getTokens(); ?>

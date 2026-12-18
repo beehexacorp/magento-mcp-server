@@ -40,7 +40,7 @@ class Psr7Bridge
         $uri = ($request->isSecure() ? 'https' : 'http') . '://' . ($host ?? 'localhost')
             . $request->getRequestUri();
 
-        return new ServerRequest($request->getMethod(), $uri, $headers, $body, '1.1', $_SERVER);
+        return new ServerRequest($request->getMethod(), $uri, $headers, $body, '1.1', $request->getServer()->toArray());
     }
 
     public function toResult(ResponseInterface $response): Raw

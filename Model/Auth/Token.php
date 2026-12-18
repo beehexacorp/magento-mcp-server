@@ -9,7 +9,7 @@ namespace Beehexa\McpServer\Model\Auth;
 /**
  * One access token (never the raw secret). Dates are UTC 'Y-m-d H:i:s' strings.
  */
-final class Token
+class Token
 {
     public const KIND_STATIC = 'static';
     public const KIND_OAUTH = 'oauth';

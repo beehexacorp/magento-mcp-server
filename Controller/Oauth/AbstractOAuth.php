@@ -19,7 +19,9 @@ use Magento\Framework\Controller\Result\Raw;
  */
 abstract class AbstractOAuth implements CsrfAwareActionInterface
 {
+    /** @var HttpRequest */
     protected readonly HttpRequest $request;
+    /** @var string|null issuer of the current request, set by execute() */
     protected ?string $issuerUrl = null;
 
     public function __construct(protected readonly Context $context)

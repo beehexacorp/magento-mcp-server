@@ -1,0 +1,17 @@
+# Run from a Magento root (the module needs Magento's classes to be analysed):
+#   vendor/bin/phpstan analyse -c <module>/phpstan.neon.dist
+# Magento's own PHPStan configuration (autoloader, stubs) is included; level 1 like Magento's static tests.
+includes:
+    - ../../dev/tests/static/testsuite/Magento/Test/Php/_files/phpstan/phpstan.neon
+parameters:
+    level: 1
+    paths:
+        - Block
+        - Console
+        - Controller
+        - Cron
+        - Model
+        - Observer
+        - Plugin
+        - Setup
+        - Ui

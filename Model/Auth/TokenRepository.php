@@ -38,8 +38,12 @@ class TokenRepository
     }
 
     /**
+     * @param string $name
+     * @param int|null $expiresInDays
      * @param list<string>|null $allowedTools
      * @param list<string>|null $allowedWebsites
+     * @param bool $allowPii
+     * @param int|null $rateLimit
      * @param list<string>|null $ipAllowlist normalised IPs / CIDR ranges (IpAllowlist::normalize), null = any address
      * @return array{0: Token, 1: string} the token and its raw secret (show once, cannot be recovered)
      * @throws LocalizedException on an invalid name or expiry
@@ -86,9 +90,13 @@ class TokenRepository
     /**
      * Access token of an OAuth connection: short-lived, restricted by the grant's scopes and websites.
      *
+     * @param int $grantId
+     * @param string $name
      * @param list<string> $scopes
      * @param list<string> $allowedTools
      * @param list<string>|null $allowedWebsites
+     * @param bool $allowPii
+     * @param int $ttlSeconds
      * @return array{0: Token, 1: string} token and raw secret
      */
     public function createForGrant(

@@ -9,7 +9,7 @@ namespace Beehexa\McpServer\Model\OAuth;
 /**
  * One OAuth client (a connector app instance). Public clients only: no secret exists.
  */
-final class Client
+class Client
 {
     public const KIND_DCR = 'dcr';
     public const KIND_CIMD = 'cimd';

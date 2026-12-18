@@ -13,6 +13,7 @@ namespace Beehexa\McpServer\Model\Auth;
  */
 class IssuedTokenHolder
 {
+    /** @var string|null raw token issued in this request, shown once */
     private ?string $token = null;
 
     public function set(string $token): void

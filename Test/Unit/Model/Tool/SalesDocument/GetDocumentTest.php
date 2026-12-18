@@ -10,7 +10,7 @@ use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Auth\Token;
 use Beehexa\McpServer\Model\Output\SalesDocumentMapper;
 use Beehexa\McpServer\Model\Scope\ScopeGuard;
-use Beehexa\McpServer\Model\Tool\SalesDocument\DocumentKind;
+use Beehexa\McpServer\Model\Tool\SalesDocument\DocumentKindInterface;
 use Beehexa\McpServer\Model\Tool\SalesDocument\GetDocument;
 use Beehexa\McpServer\Model\Tool\SalesDocument\OrderLookup;
 use Magento\Framework\Api\SearchCriteria;
@@ -31,13 +31,13 @@ class GetDocumentTest extends TestCase
     private array $filters = [];
     /** @var list<object> */
     private array $listResult = [];
-    private DocumentKind&MockObject $kind;
+    private DocumentKindInterface&MockObject $kind;
     private OrderLookup&MockObject $orders;
 
     protected function setUp(): void
     {
         $this->filters = [];
-        $this->kind = $this->createMock(DocumentKind::class);
+        $this->kind = $this->createMock(DocumentKindInterface::class);
         $this->kind->method('key')->willReturn('invoice');
         $this->kind->method('plural')->willReturn('invoices');
         $this->kind->method('label')->willReturn('invoice');

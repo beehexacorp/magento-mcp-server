@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Controller\Adminhtml\Oauth;
 
+// phpcs:disable Magento2.Functions.DiscouragedFunction -- raw curl: we need the raw status line and headers of an unauthenticated probe without redirects
+
 use Beehexa\McpServer\Model\Config;
 use Beehexa\McpServer\Model\OAuth\Issuer;
 use Magento\Backend\App\Action;

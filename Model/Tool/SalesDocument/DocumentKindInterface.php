@@ -17,7 +17,7 @@ use Magento\Framework\Exception\NoSuchEntityException;
  * Documents are typed `object`: Magento's invoice, shipment and credit memo interfaces share no
  * common parent.
  */
-interface DocumentKind
+interface DocumentKindInterface
 {
     /** Columns shared by sales_invoice, sales_shipment and sales_creditmemo. */
     public const ORDER_ID = 'order_id';

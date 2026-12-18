@@ -11,6 +11,7 @@ use Beehexa\McpServer\Model\OAuth\Issuer;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\Controller\Result\JsonFactory;
 use Magento\Framework\Controller\Result\RawFactory;
+use Magento\Framework\Escaper;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -24,7 +25,8 @@ class Context
         public readonly RawFactory $rawFactory,
         public readonly Config $config,
         public readonly Issuer $issuer,
-        public readonly LoggerInterface $logger
+        public readonly LoggerInterface $logger,
+        public readonly Escaper $escaper
     ) {
     }
 }

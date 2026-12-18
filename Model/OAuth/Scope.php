@@ -10,7 +10,7 @@ namespace Beehexa\McpServer\Model\OAuth;
  * The OAuth scopes this server understands (phase A: read-only). Each data scope maps to exactly one
  * Magento ACL "view" resource: an admin can only grant a connector what their own role allows.
  */
-final class Scope
+class Scope
 {
     public const CATALOG_READ = 'catalog:read';
     public const INVENTORY_READ = 'inventory:read';

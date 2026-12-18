@@ -57,8 +57,8 @@ class IpAllowlist
      */
     public function matches(string $clientIp, array $allowlist): bool
     {
-        $client = @inet_pton(self::stripZone($clientIp));
-        if ($client === false) {
+        $client = self::pack($clientIp);
+        if ($client === null) {
             return false;
         }
         foreach ($allowlist as $entry) {
@@ -81,8 +81,8 @@ class IpAllowlist
     private static function parse(string $entry): ?array
     {
         $parts = explode('/', $entry, 2);
-        $packed = @inet_pton(self::stripZone($parts[0]));
-        if ($packed === false) {
+        $packed = self::pack($parts[0]);
+        if ($packed === null) {
             return null;
         }
         $max = strlen($packed) * 8;
@@ -117,6 +117,18 @@ class IpAllowlist
         $mask = (0xFF << (8 - $rest)) & 0xFF;
 
         return ((ord($a[$bytes]) ^ ord($b[$bytes])) & $mask) === 0;
+    }
+
+    /** Packed binary address, or null when the text is not an IP address (no warning raised). */
+    private static function pack(string $ip): ?string
+    {
+        $ip = self::stripZone($ip);
+        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return null;
+        }
+        $packed = inet_pton($ip);
+
+        return $packed === false ? null : $packed;
     }
 
     /** "fe80::1%eth0" → "fe80::1" */

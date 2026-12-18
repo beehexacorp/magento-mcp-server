@@ -92,13 +92,8 @@ class FindProduct implements ToolInterface
         $page = max(1, $page);
 
         if ($by === 'auto') {
-            try {
-                $product = $this->productRepository->get($query);
-                if (!$this->scopeGuard->isProductInScope($product)) {
-                    // Outside the token's websites: behave as if the SKU did not exist.
-                    throw new NoSuchEntityException();
-                }
-
+            $product = $this->exactSku($query);
+            if ($product !== null) {
                 return [
                     'matched_by' => 'sku_exact',
                     'total_count' => 1,
@@ -106,9 +101,8 @@ class FindProduct implements ToolInterface
                     'page_size' => $pageSize,
                     'items' => [$this->toArray($product)],
                 ];
-            } catch (NoSuchEntityException) {
-                $by = 'name';
             }
+            $by = 'name';
         }
 
         $field = $by === 'sku' ? ProductInterface::SKU : ProductInterface::NAME;
@@ -141,6 +135,19 @@ class FindProduct implements ToolInterface
      *
      * @return array<string, mixed>
      */
+    /** The product with exactly this SKU, or null when there is none or it is outside the token's websites. */
+    private function exactSku(string $sku): ?ProductInterface
+    {
+        try {
+            $product = $this->productRepository->get($sku);
+        } catch (NoSuchEntityException) {
+            return null;
+        }
+
+        // Outside the token's websites: behave as if the SKU did not exist.
+        return $this->scopeGuard->isProductInScope($product) ? $product : null;
+    }
+
     private function toArray(ProductInterface $product): array
     {
         $price = $product->getPrice();

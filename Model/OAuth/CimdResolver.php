@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\OAuth;
 
+// phpcs:disable Magento2.Functions.DiscouragedFunction -- raw curl: pinning the resolved address (CURLOPT_RESOLVE) is not exposed by Magento's HTTP client
+
 use Beehexa\McpServer\Model\Config\Source\OAuthApps;
 use Magento\Framework\App\CacheInterface;
 
@@ -140,8 +142,11 @@ class CimdResolver
 
     public static function isPublicIp(string $ip): bool
     {
-        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_GLOBAL_RANGE) !== false
-            // FILTER_FLAG_GLOBAL_RANGE exists since PHP 8.2; carrier-grade NAT is not covered by it in all versions
+        // FILTER_FLAG_GLOBAL_RANGE needs PHP 8.2 (the module's floor, like mcp/sdk); CGNAT is not covered by it in all versions.
+        // phpcs:ignore PHPCompatibility.Constants.NewConstants
+        $flags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_GLOBAL_RANGE;
+
+        return filter_var($ip, FILTER_VALIDATE_IP, $flags) !== false
             && !self::inCidr($ip, '100.64.0.0/10');
     }
 
@@ -171,13 +176,31 @@ class CimdResolver
         foreach ((array)(gethostbynamel($host) ?: []) as $ip) {
             $ips[] = $ip;
         }
-        foreach ((array)(@dns_get_record($host, DNS_AAAA) ?: []) as $record) {
+        foreach (self::aaaaRecords($host) as $record) {
             if (isset($record['ipv6'])) {
                 $ips[] = $record['ipv6'];
             }
         }
 
         return $ips;
+    }
+
+    /**
+     * dns_get_record() raises a warning (not an exception) when the lookup fails; that is a normal outcome here.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function aaaaRecords(string $host): array
+    {
+        set_error_handler(static fn (): bool => true);
+        try {
+            // phpcs:ignore Magento2.Functions.DiscouragedFunction -- no framework API returns AAAA records
+            $records = dns_get_record($host, DNS_AAAA);
+        } finally {
+            restore_error_handler();
+        }
+
+        return is_array($records) ? array_values($records) : [];
     }
 
     /**

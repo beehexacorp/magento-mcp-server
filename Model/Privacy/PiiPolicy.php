@@ -15,6 +15,7 @@ use Beehexa\McpServer\Model\Config;
  */
 class PiiPolicy
 {
+    /** @var bool whether personal data went into a response of this request */
     private bool $returned = false;
 
     public function __construct(

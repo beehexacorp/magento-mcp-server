@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!--
+  ~ Copyright © Beehexa. All rights reserved.
+  ~
+  ~ Magento Coding Standard for this module. Errors gate CI; warnings are reported.
+  ~   vendor/bin/phpcs            (from a Magento root with magento/magento-coding-standard installed)
+  ~   vendor/bin/phpcs -n         (errors only, as CI runs it)
+  -->
+<ruleset name="Beehexa_McpServer">
+    <description>Magento 2 coding standard for Beehexa_McpServer</description>
+    <file>.</file>
+    <arg name="extensions" value="php,phtml,xml"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+    <exclude-pattern>*/dev/*</exclude-pattern>
+    <exclude-pattern>*/Test/*</exclude-pattern>
+    <exclude-pattern>*/vendor/*</exclude-pattern>
+    <exclude-pattern>*/.github/*</exclude-pattern>
+    <rule ref="Magento2"/>
+</ruleset>

@@ -11,7 +11,7 @@ use Beehexa\McpServer\Model\Auth\Token;
 use Beehexa\McpServer\Model\Input\DateRange;
 use Beehexa\McpServer\Model\Output\SalesDocumentMapper;
 use Beehexa\McpServer\Model\Scope\ScopeGuard;
-use Beehexa\McpServer\Model\Tool\SalesDocument\DocumentKind;
+use Beehexa\McpServer\Model\Tool\SalesDocument\DocumentKindInterface;
 use Beehexa\McpServer\Model\Tool\SalesDocument\ListDocuments;
 use Beehexa\McpServer\Model\Tool\SalesDocument\OrderLookup;
 use Magento\Framework\Api\SearchCriteria;
@@ -44,7 +44,7 @@ class ListDocumentsTest extends TestCase
      */
     private function tool(array $labels = [1 => 'open', 2 => 'refunded', 3 => 'canceled'], ?array $websites = null): ListDocuments
     {
-        $kind = $this->createMock(DocumentKind::class);
+        $kind = $this->createMock(DocumentKindInterface::class);
         $kind->method('key')->willReturn('creditmemo');
         $kind->method('plural')->willReturn('creditmemos');
         $kind->method('label')->willReturn('credit memo');

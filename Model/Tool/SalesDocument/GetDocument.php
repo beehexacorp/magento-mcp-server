@@ -15,7 +15,7 @@ use Mcp\Server\Exception\ToolCallException;
 
 /**
  * get_invoice / get_shipment / get_creditmemo: one document by its own number or id, or every
- * document of an order (by order number or order id). Which kind is decided by DI (DocumentKind).
+ * document of an order (by order number or order id). Which kind is decided by DI (DocumentKindInterface).
  *
  * A document outside the token's websites is reported as not found.
  */
@@ -24,7 +24,7 @@ class GetDocument implements ToolInterface
     private const MAX_MATCHES = 20;
 
     public function __construct(
-        private readonly DocumentKind $kind,
+        private readonly DocumentKindInterface $kind,
         private readonly SearchCriteriaBuilder $searchCriteriaBuilder,
         private readonly SalesDocumentMapper $mapper,
         private readonly OrderLookup $orderLookup,
@@ -92,13 +92,13 @@ class GetDocument implements ToolInterface
         if ($entity_id !== null) {
             $documents = [$this->byEntityId($entity_id, $storeId)];
         } elseif ($increment_id !== null) {
-            $documents = $this->byFilter([DocumentKind::INCREMENT_ID => $increment_id], $storeId);
+            $documents = $this->byFilter([DocumentKindInterface::INCREMENT_ID => $increment_id], $storeId);
             if ($documents === []) {
                 throw $this->notFound(sprintf('No %s with increment_id "%s"', $this->kind->label(), $increment_id), $storeId, $store);
             }
         } else {
             $orderIds = $order_id !== null ? [$order_id] : $this->orderLookup->idsByIncrementId((string)$order_increment_id, $storeId);
-            $documents = $orderIds === [] ? [] : $this->byFilter([DocumentKind::ORDER_ID => $orderIds], $storeId);
+            $documents = $orderIds === [] ? [] : $this->byFilter([DocumentKindInterface::ORDER_ID => $orderIds], $storeId);
             if ($documents === []) {
                 throw $this->notFound(sprintf(
                     'No %s for order %s',
@@ -149,9 +149,9 @@ class GetDocument implements ToolInterface
             $this->searchCriteriaBuilder->addFilter($field, $value, is_array($value) ? 'in' : 'eq');
         }
         if ($storeId !== null) {
-            $this->searchCriteriaBuilder->addFilter(DocumentKind::STORE_ID, $storeId);
+            $this->searchCriteriaBuilder->addFilter(DocumentKindInterface::STORE_ID, $storeId);
         } elseif (($scopeStores = $this->scopeGuard->storeIdsFilter()) !== null) {
-            $this->searchCriteriaBuilder->addFilter(DocumentKind::STORE_ID, $scopeStores ?: [-1], 'in');
+            $this->searchCriteriaBuilder->addFilter(DocumentKindInterface::STORE_ID, $scopeStores ?: [-1], 'in');
         }
 
         return array_values($this->kind->getList($this->searchCriteriaBuilder->setPageSize(self::MAX_MATCHES)->create())->getItems());

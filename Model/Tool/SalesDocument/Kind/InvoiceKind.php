@@ -6,14 +6,14 @@ declare(strict_types=1);
 
 namespace Beehexa\McpServer\Model\Tool\SalesDocument\Kind;
 
-use Beehexa\McpServer\Model\Tool\SalesDocument\DocumentKind;
+use Beehexa\McpServer\Model\Tool\SalesDocument\DocumentKindInterface;
 use Magento\Framework\Api\SearchCriteriaInterface;
 use Magento\Framework\Api\SearchResultsInterface;
 use Magento\Sales\Api\Data\InvoiceInterface;
 use Magento\Sales\Api\InvoiceRepositoryInterface;
 use Magento\Sales\Model\Order\Invoice;
 
-class InvoiceKind implements DocumentKind
+class InvoiceKind implements DocumentKindInterface
 {
     use LineItems;
 

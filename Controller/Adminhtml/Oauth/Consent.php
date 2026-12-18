@@ -37,6 +37,7 @@ class Consent extends Action implements HttpGetActionInterface, HttpPostActionIn
     public const ADMIN_RESOURCE = 'Beehexa_McpServer::connect';
     public const SESSION_KEY = 'beehexa_mcp_oauth_request';
 
+    /** @var list<string> reachable without the admin secret key (the app links here) */
     protected $_publicActions = ['consent'];
 
     public function __construct(

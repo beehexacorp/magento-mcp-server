@@ -9,7 +9,7 @@ namespace Beehexa\McpServer\Model\OAuth;
 /**
  * PKCE (RFC 7636), S256 only.
  */
-final class Pkce
+class Pkce
 {
     public static function isValidChallenge(mixed $challenge): bool
     {

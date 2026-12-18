@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace Beehexa\McpServer\Model\Output;
 
 use Beehexa\McpServer\Model\Privacy\PiiPolicy;
-use Beehexa\McpServer\Model\Tool\SalesDocument\DocumentKind;
+use Beehexa\McpServer\Model\Tool\SalesDocument\DocumentKindInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Stdlib\DateTime\TimezoneInterface;
 use Magento\Sales\Api\Data\OrderAddressInterface;
@@ -35,7 +35,7 @@ class SalesDocumentMapper
      * @param OrderInterface|null $order the document's order, when already loaded (for order_increment_id)
      * @return array<string, mixed>
      */
-    public function toArray(DocumentKind $kind, object $document, ?OrderInterface $order): array
+    public function toArray(DocumentKindInterface $kind, object $document, ?OrderInterface $order): array
     {
         $out = $this->header($kind, $document, $order) + $kind->fields($document);
         $out['items'] = $kind->items($document);
@@ -61,7 +61,7 @@ class SalesDocumentMapper
      *
      * @return array<string, mixed>
      */
-    public function toSummary(DocumentKind $kind, object $document, ?OrderInterface $order): array
+    public function toSummary(DocumentKindInterface $kind, object $document, ?OrderInterface $order): array
     {
         return $this->header($kind, $document, $order) + $kind->fields($document);
     }
@@ -69,7 +69,7 @@ class SalesDocumentMapper
     /**
      * @return array<string, mixed>
      */
-    private function header(DocumentKind $kind, object $document, ?OrderInterface $order): array
+    private function header(DocumentKindInterface $kind, object $document, ?OrderInterface $order): array
     {
         $storeId = (int)$document->getStoreId();
         $storeTz = (string)$this->timezone->getConfigTimezone(ScopeInterface::SCOPE_STORE, $storeId);

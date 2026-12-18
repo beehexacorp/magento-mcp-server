@@ -12,7 +12,9 @@ namespace Beehexa\McpServer\Model\Auth;
  */
 class RequestContext
 {
+    /** @var Token|null the authenticated token, null before authentication */
     private ?Token $token = null;
+    /** @var \Beehexa\McpServer\Model\OAuth\Grant|null the connection behind an OAuth token */
     private ?\Beehexa\McpServer\Model\OAuth\Grant $grant = null;
 
     public function setToken(?Token $token): void

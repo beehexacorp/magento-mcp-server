@@ -33,7 +33,7 @@
             </argument>
         </arguments>
     </type>
-    <!-- Invoice / shipment / credit memo tools: the same two classes, one DocumentKind each. -->
+    <!-- Invoice / shipment / credit memo tools: the same two classes, one DocumentKindInterface each. -->
     <virtualType name="Beehexa\McpServer\Model\Tool\GetInvoice" type="Beehexa\McpServer\Model\Tool\SalesDocument\GetDocument">
         <arguments><argument name="kind" xsi:type="object">Beehexa\McpServer\Model\Tool\SalesDocument\Kind\InvoiceKind</argument></arguments>
     </virtualType>
