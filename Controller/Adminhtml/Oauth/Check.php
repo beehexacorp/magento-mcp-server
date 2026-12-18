@@ -41,8 +41,25 @@ class Check extends Action implements HttpPostActionInterface
             return $redirect;
         }
         $base = rtrim((string)$this->storeManager->getDefaultStoreView()?->getBaseUrl(UrlInterface::URL_TYPE_LINK, true), '/');
-        $issuer = (string)preg_replace('~^(https?://[^/]+).*$~', '$1', $base);
+        $issuer = strtolower((string)preg_replace('~^(https?://[^/]+).*$~', '$1', $base));
         $ok = true;
+        if (!str_starts_with($issuer, 'https://') && !preg_match('~^http://(localhost|127\.0\.0\.1)(:|$)~', $issuer)) {
+            $ok = false;
+            $this->messageManager->addErrorMessage(__('The secure base URL is %1: AI apps only connect to https stores.', $issuer));
+        }
+        // Health first: it tells which issuer the store builds for a request through the proxy/CDN.
+        [$status, $body] = $this->fetch($issuer . Issuer::HEALTH_PATH);
+        $json = json_decode($body, true);
+        $seen = is_array($json) ? (string)($json['issuer'] ?? '') : '';
+        if ($status !== 200 || $seen === '') {
+            $ok = false;
+            $this->messageManager->addErrorMessage(__('%1: HTTP %2 — not reachable through the public URL. Is the endpoint enabled and the store reachable from this server?', Issuer::HEALTH_PATH, $status));
+        } elseif ($seen !== $issuer) {
+            $ok = false;
+            $this->messageManager->addErrorMessage($this->issuerMismatch($seen, $issuer));
+        } else {
+            $this->messageManager->addSuccessMessage(__('%1: OK (issuer = %2)', Issuer::HEALTH_PATH, $seen));
+        }
         foreach ([
             Issuer::PRM_PATH . Issuer::MCP_PATH => 'resource',
             Issuer::AS_METADATA_PATH => 'issuer',
@@ -72,6 +89,26 @@ class Check extends Action implements HttpPostActionInterface
         }
 
         return $redirect;
+    }
+
+    private function issuerMismatch(string $seen, string $expected): \Magento\Framework\Phrase
+    {
+        if (str_starts_with($seen, 'http://') && str_starts_with($expected, 'https://')
+            && substr($seen, 7) === substr($expected, 8)) {
+            return __(
+                'The store builds http:// OAuth URLs (%1) although its base URL is https. The proxy terminates TLS: set '
+                . 'Stores > Configuration > General > Web > Base URLs (Secure) > Offloader header to the header it sends '
+                . '(usually X-Forwarded-Proto) and make sure the proxy sets that header.',
+                $seen
+            );
+        }
+
+        return __(
+            'The store builds OAuth URLs for %1 but the base URL is %2. The proxy passes a different Host header: forward '
+            . 'the public host (Host or X-Forwarded-Host) or fix the base URL.',
+            $seen,
+            $expected
+        );
     }
 
     /**

@@ -19,6 +19,7 @@ use Magento\Framework\App\Request\Http as HttpRequest;
 class Issuer
 {
     public const MCP_PATH = '/beehexa-mcp';
+    public const HEALTH_PATH = '/beehexa-mcp/health';
     public const OAUTH_PATH = '/beehexa-mcp/oauth';
     public const PRM_PATH = '/.well-known/oauth-protected-resource';
     public const AS_METADATA_PATH = '/.well-known/oauth-authorization-server';

@@ -355,7 +355,20 @@ def audit_section():
           int(left) == 0 and int(deleted) >= 1 and audit_rows(t_id), (deleted, left))
 
 
-SECTIONS = [tokens_section, tools_section, scope_section, pii_section, audit_section, rate_section]
+def health_section():
+    req = urllib.request.Request(BASE + "/beehexa-mcp/health", headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            status, body, headers = resp.status, json.loads(resp.read()), resp.headers
+    except urllib.error.HTTPError as e:
+        status, body, headers = e.code, None, e.headers
+    check("health: 200 JSON without a token", status == 200 and body and body.get("status") == "ok", (status, body))
+    check("health: issuer = scheme + host of the public URL", body and body.get("issuer") == BASE.lower().rstrip("/"), body)
+    check("health: connectors flag present, no-store", body is not None and "connectors" in body
+          and "no-store" in (headers.get("Cache-Control") or ""), headers.get("Cache-Control") if headers else None)
+
+
+SECTIONS = [health_section, tokens_section, tools_section, scope_section, pii_section, audit_section, rate_section]
 
 try:
     for section in SECTIONS:
