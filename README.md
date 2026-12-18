@@ -1,243 +1,392 @@
-# Beehexa MCP Server — Magento 2 module
+# Beehexa MCP Server for Magento 2
 
-A **read-only remote MCP server** (Model Context Protocol) inside your Magento 2 store. AI agents such as Claude Code,
-the HexaSync chatbot or MCP Inspector connect over HTTP and look up orders, products and stock. They cannot change
-anything.
+Let an AI assistant answer questions about your store — *"Is order 000000123 shipped? What's the tracking
+number?"*, *"Which products are about to run out?"*, *"How many refunds last week?"* — by reading the store
+directly, with the permissions you choose. Nothing can be changed through it.
 
-- Package: `beehexacorp/module-mcp-server`, module `Beehexa_McpServer`
-- Endpoint: `https://<your-store>/beehexa-mcp`
-- Status: 0.1.0-dev. Private; not on Packagist yet.
-- Design and plan: [beehexacorp/magento-mcp-server-specs](https://github.com/beehexacorp/magento-mcp-server-specs)
+`Beehexa_McpServer` adds a **read-only remote MCP server** ([Model Context Protocol](https://modelcontextprotocol.io))
+to Magento 2 at `https://<your-store>/beehexa-mcp`. Two ways to connect:
+
+| | Who | How |
+|---|---|---|
+| **Connectors** | Shop staff using claude.ai, Claude Desktop or ChatGPT | Add the store as a custom connector, log in with their Magento admin account, choose what the app may read. No tokens to copy. |
+| **Access tokens** | Developers, Claude Code, MCP Inspector, the HexaSync chatbot, your own agents | An admin creates a token (limited to tools, websites, rate), the client sends it as `Authorization: Bearer`. |
+
+- Package `beehexacorp/module-mcp-server`, module `Beehexa_McpServer`
+- Status: 0.1.0-dev, private repository (not on Packagist yet)
+- Design notes and plans: [beehexacorp/magento-mcp-server-specs](https://github.com/beehexacorp/magento-mcp-server-specs)
+
+## Contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [What the assistant can read (tools)](#what-the-assistant-can-read-tools)
+- [Connectors (claude.ai, Claude Desktop, ChatGPT)](#connectors-claudeai-claude-desktop-chatgpt)
+- [Access tokens](#access-tokens)
+- [Permissions: how the three layers combine](#permissions-how-the-three-layers-combine)
+- [Personal data](#personal-data)
+- [Audit log and rate limits](#audit-log-and-rate-limits)
+- [Configuration reference](#configuration-reference)
+- [Admin pages, ACL and CLI](#admin-pages-acl-and-cli)
+- [Security notes](#security-notes)
+- [Troubleshooting](#troubleshooting)
+- [Upgrading](#upgrading)
+- [Development](#development)
 
 ## Requirements
 
 | | Supported |
 |---|---|
-| Magento | 2.4.7+, or 2.4.6 running on PHP 8.2 |
-| PHP | `^8.2` (required by `mcp/sdk`) |
-| Depends on | [`mcp/sdk`](https://packagist.org/packages/mcp/sdk) `0.10.*`, [`beehexacorp/magento-base`](https://packagist.org/packages/beehexacorp/magento-base) `^2.4` (installed automatically) |
+| Magento Open Source / Adobe Commerce | 2.4.7 and later; 2.4.6 only when it runs on PHP 8.2 |
+| PHP | 8.2, 8.3 |
+| Multi-Source Inventory | Optional: with MSI the stock tools report salable quantity per stock and source; without it they fall back to the legacy stock item |
+| Search engine | Not needed: the tools read the database, not OpenSearch |
+| Dependencies (installed by Composer) | [`mcp/sdk`](https://packagist.org/packages/mcp/sdk) 0.10.x (the official PHP MCP SDK), [`beehexacorp/magento-base`](https://packagist.org/packages/beehexacorp/magento-base) ^2.4 (the HexaSync admin menu) |
 
-Tested on Magento 2.4.8-p5 (PHP 8.3). Installation verified on 2.4.7-p10 (PHP 8.2).
+Tested on Magento 2.4.8-p5 / PHP 8.3 (full test suite) and installed on 2.4.7-p10 / PHP 8.2.
 
 ## Installation
 
-The repository is private. Give Composer a GitHub token that can read it (`auth.json` → `github-oauth`), then run:
+The repository is private. Give Composer a GitHub token that can read it (`auth.json` → `github-oauth`), then:
 
 ```bash
 composer config repositories.beehexa-mcp-server vcs https://github.com/beehexacorp/magento-mcp-server
 composer require beehexacorp/module-mcp-server:dev-main
 php bin/magento module:enable Beehexa_Base Beehexa_McpServer
 php bin/magento setup:upgrade
+php bin/magento setup:di:compile      # production mode
 php bin/magento cache:flush
 ```
 
-Notes:
-- `mcp/sdk` pulls in the Composer plugin `php-http/discovery`. The root `composer.json` of Magento 2.4.7+ already
-  allows it. On an older root, run `composer config allow-plugins.php-http/discovery true` first, or a
-  non-interactive install stops at the plugin prompt.
-- Composer 2.9+ blocks packages with security advisories. On an existing store with a `composer.lock` this module
-  installs fine. A **brand-new** 2.4.7/2.4.8 project may not resolve because of advisories on Magento core
-  dependencies (`league/flysystem`, `web-token/jwt-framework`). That is unrelated to this module.
+Notes
 
-## Setup
+- `mcp/sdk` depends on the Composer plugin `php-http/discovery`. Magento 2.4.7+ roots already allow it; on an
+  older root run `composer config allow-plugins.php-http/discovery true` first, otherwise a non-interactive install
+  stops at the plugin prompt.
+- Composer 2.9+ refuses packages with open security advisories. An existing store with a `composer.lock` installs
+  this module without trouble; a *brand-new* 2.4.7/2.4.8 project may fail to resolve because of advisories on
+  Magento's own dependencies (`league/flysystem`, `web-token/jwt-framework`), which has nothing to do with this
+  module.
+- Cron must run (the module's own jobs clean the audit log and expired OAuth data at night).
 
-1. **Enable the endpoint:** `Stores > Configuration > Beehexa > MCP Server > General > Enable MCP Endpoint`. It is
-   **off by default**; while off, `/beehexa-mcp` answers 404 to everyone.
-2. **Create a token per agent or person:** `HexaSync > MCP Server > Create Token`. The token is shown **once**;
-   only a hash is stored. Each token can be limited (see [Tokens](#tokens)) and revoked on its own. From the CLI:
-   ```bash
-   php bin/magento beehexa:mcp:token:create "Claude Code - Jane" --expires-days=90
-   php bin/magento beehexa:mcp:token:create "Chatbot EU" --websites=eu --tools=get_order,list_orders --rate-limit=30
-   php bin/magento beehexa:mcp:token:list
-   php bin/magento beehexa:mcp:token:revoke <id>
-   ```
-3. **Connect an agent** with the endpoint URL shown on that page and the token:
-   ```bash
-   # Claude Code
-   claude mcp add --transport http magento https://<your-store>/beehexa-mcp \
-       --header "Authorization: Bearer <token>"
+## Quick start
 
-   # MCP Inspector (CLI mode)
-   npx @modelcontextprotocol/inspector --cli https://<your-store>/beehexa-mcp --transport http \
-       --header "Authorization: Bearer <token>" --method tools/list
-   ```
+**1. Turn the endpoint on.** `Stores > Configuration > Beehexa > MCP Server > General > Enable MCP Endpoint = Yes`.
+It is off after installation; while off, `/beehexa-mcp` answers 404 to everybody.
+
+**2a. Staff with claude.ai / Claude Desktop / ChatGPT** — see [Connectors](#connectors-claudeai-claude-desktop-chatgpt):
+enable *Connectors (OAuth)*, give their admin role the *Connect AI apps* permission, and let them add
+`https://<your-store>/beehexa-mcp` as a custom connector in the app.
+
+**2b. Developers and other clients** — see [Access tokens](#access-tokens): `HexaSync > MCP Server > Create Token`
+(shown once), then for example:
+
+```bash
+# Claude Code
+claude mcp add --transport http magento https://<your-store>/beehexa-mcp \
+    --header "Authorization: Bearer <token>"
+
+# MCP Inspector (CLI mode)
+npx @modelcontextprotocol/inspector --cli https://<your-store>/beehexa-mcp --transport http \
+    --header "Authorization: Bearer <token>" --method tools/list
+```
+
+**3. Ask.** Things that work well: *"status of order 000000123"*, *"tracking number for that order"*,
+*"was order 000000123 refunded?"*, *"orders placed yesterday"*, *"how much stock of SKU 24-MB01 on the EU
+website?"*, *"10 products with the lowest salable quantity"*, *"find products named 'yoga bag'"*,
+*"invoices issued last week with status open"*.
+
+## What the assistant can read (tools)
+
+Eleven tools. Every tool is advertised to the client as read-only (`readOnlyHint: true`); there is no tool that
+creates, changes or deletes anything. All output is an **allowlist**: only the fields listed here are ever sent.
+
+| Tool | Arguments | What comes back |
+|---|---|---|
+| `find_product` | `query`, `by?` = `auto` / `sku` / `name`, `page?`, `page_size?` ≤ 100 | `auto`: exact SKU if one exists, else name contains. Id, SKU, name, type, enabled/disabled, visibility, base price. Out-of-stock products are included even when the storefront hides them. |
+| `get_inventory` | `sku`, `website?` | With MSI: salable qty per stock (and the websites each stock serves) plus physical qty per source. Without MSI: stock item qty / in stock. Composite products (configurable, bundle, grouped) return `qty: null` and a note to query their children. |
+| `list_low_stock` | `limit?` (10, ≤ 100), `website?`, `max_qty?` | The lowest-stock products across the catalog, lowest first. With MSI the measure is salable qty (on hand + open reservations − out-of-stock threshold), ranked in SQL and re-checked with Magento's `GetProductSalableQty`. Composite, "Manage Stock = No" and disabled products are not ranked. |
+| `get_order` | `increment_id` **or** `entity_id`, `store?` | Status, state, totals, payment method, line items with ordered / invoiced / shipped / refunded quantities, dates in UTC and store-local. An order number is unique per store view only: without `store`, every match is returned with its `store_code`. |
+| `list_orders` | `status?`, `date_from?`, `date_to?`, `store?`, `page?`, `page_size?` ≤ 100 | Summaries, newest first. Dates are calendar days in the store's timezone (echoed back). No dates = last 7 days; at most 90 days per call. |
+| `get_invoice`, `get_shipment`, `get_creditmemo` | `increment_id` **or** `entity_id` **or** `order_increment_id` **or** `order_id`, `store?` | One document by its own number or id, or every document of an order. Header (numbers, dates, store), totals (invoice / credit memo), tracking numbers with carrier and the MSI source (shipment), line items. |
+| `list_invoices`, `list_shipments`, `list_creditmemos` | `status?`, `date_from?`, `date_to?`, `store?`, `page?`, `page_size?` ≤ 100 | Summaries in a store-local date window, same rules as `list_orders`. Invoice status: open / paid / canceled; credit memo: open / refunded / canceled. |
+
+Never returned, by any tool: payment transaction ids and payment "additional information", customer IP addresses
+(`remote_ip`, `x_forwarded_for`), and — unless [personal data](#personal-data) is switched on for the caller —
+names, e-mails, phone numbers, addresses and order comments.
+
+Limits are real errors, not silent truncation: `page_size` above 100 is rejected by the input schema (JSON-RPC
+`-32602` naming the limit) and a window over 90 days is a tool error. Unknown SKUs, orders and store codes give a
+clean tool error, never a 500.
 
 ## Connectors (claude.ai, Claude Desktop, ChatGPT)
 
-Staff can add the store to an AI app as a *custom connector* without handling tokens:
+The module embeds an OAuth 2.1 authorization server, so the AI apps that only support OAuth can connect without
+anyone copying a token. The person logs in with their **Magento admin account**; what the app may read is limited by
+the store's settings, their admin role, and what they tick on the consent page.
 
-1. Admin: `Stores > Configuration > Beehexa > MCP Server > Connectors (OAuth) > Enable Connectors = Yes`. Review
-   *Allowed Apps* (Claude, ChatGPT, Claude Code by default) and *Data Connectors May Read*. Give the roles that may
-   connect the ACL **Connect AI apps (OAuth consent)**. Then press **Check connector setup** on
-   `HexaSync > MCP Server`: it fetches the store's own discovery URLs and tells you if the web server swallows
-   `/.well-known/` (common with certificate tooling) or a CDN alters the 401 challenge.
-2. Staff: in the AI app, add a custom connector with the endpoint URL (`https://<your-store>/beehexa-mcp`). The
-   browser opens the Magento admin login (with 2FA if enabled), then a consent page listing what the app asked for.
-   They untick what they don't want to share, pick websites, and press **Allow**.
-3. `HexaSync > MCP Connections` lists every connection (who, which app, what, when) with **Revoke**.
+### Admin setup (once)
 
-What a connection may read is the intersection of three things: the store's *Data Connectors May Read*, the
-person's admin role (each scope maps to one Magento ACL "view" permission: orders need *Sales > Operations >
-Orders > Actions > View*, invoices *Invoices*, shipments *Shipments*, credit memos *Credit Memos*, products and
-stock *Catalog > Products*, personal data *Customers > All Customers* plus the store's personal-data switch), and
-what they chose at consent. This is re-evaluated on every request, so a role change or a deactivated account cuts
-the connection at once.
+1. `Stores > Configuration > Beehexa > MCP Server > Connectors (OAuth)`:
+   - **Enable Connectors** = Yes.
+   - **Allowed Apps**: Claude (claude.ai, Desktop, mobile), ChatGPT, Claude Code are allowed by default. Apps are
+     recognised by their OAuth callback addresses; nothing else can ask your staff for access.
+   - **Allow Other Apps**: keep **No** unless you run your own MCP client.
+   - **Data Connectors May Read**: the most any connection can be granted (default: everything the module can read).
+   - **Connection Lifetime**: how long a connection lives without logging in again (default 30 days).
+2. Give the admin roles that may connect the ACL permission **HexaSync > Connect AI apps (OAuth consent)**
+   (`System > Permissions > User Roles`). Roles that should see and revoke *everyone's* connections also get
+   **MCP Connections**.
+3. On `HexaSync > MCP Server`, press **Check connector setup**. It fetches the store's own discovery documents over
+   the public URL and reports what a connector would see — this is where you learn that the web server swallows
+   `/.well-known/` (common with certificate tooling) or that a CDN/WAF rewrites the 401 challenge.
 
-Protocol: OAuth 2.1 authorization code + PKCE (S256), discovery via `/.well-known/oauth-protected-resource[/beehexa-mcp]`
-and `/.well-known/oauth-authorization-server` (one issuer per store domain), dynamic client registration (RFC 7591)
-and client-id metadata documents, `iss` in authorization responses (RFC 9207), `resource` (RFC 8707), one-hour
-access tokens, rotating refresh tokens (reuse revokes the connection; lifetime *Connection Lifetime*), RFC 7009
-revocation. Scopes: `catalog:read`, `inventory:read`, `orders:read`, `invoices:read`, `shipments:read`,
-`creditmemos:read`, `customers:pii`, `offline_access`. Connectors only ever get read access.
+### What staff do
 
-Troubleshooting: "Couldn't reach the MCP server" in claude.ai usually means the discovery URLs are not served
-(run *Check connector setup*), the store is not reachable from the app's servers (firewall / WAF / IP allowlist),
-or the admin login happens on a different domain that the browser blocks.
+1. In the app, add a custom connector with the endpoint URL `https://<your-store>/beehexa-mcp`
+   (claude.ai: *Settings > Connectors > Add custom connector*; ChatGPT: developer mode > connectors).
+2. The browser opens the Magento admin login (with 2FA if the store uses it).
+3. A consent page shows the app's name, where the browser will be sent back to, and the data the app asked for.
+   They untick what they don't want to share, optionally restrict to some websites, and press **Allow**. If they
+   never started this in the app themselves — someone sent them the link — the page says so; they should press
+   **Deny**.
+4. Done. The app refreshes its access by itself until the connection is revoked, expires, or the person loses the
+   right to connect.
 
-## Tokens
+### Managing connections
 
-Every client gets its own token. Each token has:
+`HexaSync > MCP Connections` lists every connection: admin user, app, what it may read, websites, when it was made
+and last used, with **Revoke**. Revoking cuts access on the next request. The audit log shows the admin user and
+app behind every call made through a connection.
 
-| Setting | Admin form / CLI | Effect |
+### Scopes
+
+Each scope maps to one Magento "view" permission. A person can only grant what their own role allows.
+
+| Scope | Unlocks | Admin role must have |
 |---|---|---|
-| Name | `name` (required) | Shown in the token list and the audit log |
-| Expiry | `--expires-days=N` | After that the token gets 401. Default: never |
-| Tools | `--tools=a,b` | Only these tools are listed and callable. Default: all tools |
-| Websites | `--websites=base,b2b` | Orders, products, stocks and sources of these websites only. Default: all |
-| Personal data | `--allow-pii` | May see customer data, **only while** *Expose Customer Personal Data* is on. Default: no |
+| `catalog:read` | `find_product` | Catalog > Inventory > Products |
+| `inventory:read` | `get_inventory`, `list_low_stock` | Catalog > Inventory > Products |
+| `orders:read` | `get_order`, `list_orders` | Sales > Operations > Orders > Actions > View |
+| `invoices:read` | `get_invoice`, `list_invoices` | Sales > Operations > Invoices |
+| `shipments:read` | `get_shipment`, `list_shipments` | Sales > Operations > Shipments |
+| `creditmemos:read` | `get_creditmemo`, `list_creditmemos` | Sales > Operations > Credit Memos |
+| `customers:pii` | Names, e-mails, phones, addresses, comments in the tools above | Customers > All Customers, **and** the store's personal-data switch |
+| `offline_access` | A refresh token ("stay connected") | — |
+
+### Protocol details (for client developers)
+
+OAuth 2.1 authorization code with PKCE (S256 only). Discovery at `/.well-known/oauth-protected-resource`
+(also with the `/beehexa-mcp` suffix) and `/.well-known/oauth-authorization-server` (`openid-configuration` returns
+the same document); one issuer per store domain, no path. Clients register dynamically (RFC 7591, public clients
+only) or present a client-id metadata document (CIMD). Endpoints under `/beehexa-mcp/oauth/`: `authorize`, `token`
+(form-encoded; `authorization_code` and `refresh_token`), `register`, `revoke` (RFC 7009). Authorization responses
+carry `iss` (RFC 9207); the `resource` parameter (RFC 8707) is checked against the endpoint URL. Access tokens
+last one hour; refresh tokens rotate on every use, and a rotated-away token presented again revokes the connection.
+`tools/list` names each tool's scope in `_meta.securitySchemes`. The unauthenticated 401 carries
+`WWW-Authenticate: Bearer resource_metadata="…", scope="…"`.
+
+## Access tokens
+
+For clients that send a header: `HexaSync > MCP Server > Create Token` (the token is shown **once**; only a hash
+is stored), or on the command line:
+
+```bash
+php bin/magento beehexa:mcp:token:create "Claude Code - Jane" --expires-days=90
+php bin/magento beehexa:mcp:token:create "Chatbot EU" --websites=eu --tools=get_order,list_orders --rate-limit=30
+php bin/magento beehexa:mcp:token:list
+php bin/magento beehexa:mcp:token:revoke <id>
+```
+
+| Setting | CLI | Effect |
+|---|---|---|
+| Name | argument | Shown in the token list and the audit log |
+| Expiry | `--expires-days=N` | 401 afterwards. Default: never |
+| Tools | `--tools=a,b` | Only these are listed and callable. Default: all |
+| Websites | `--websites=base,eu` | Orders, products, stocks and sources of these websites only. Default: all |
+| Personal data | `--allow-pii` | May see customer data, only while the store's personal-data switch is on. Default: no |
 | Rate limit | `--rate-limit=N` | Requests per minute. Default: the configured limit (60) |
 
-A website-limited token reads store-scoped values (names, status, website prices) from its own websites' store
-views, whichever store URL it calls. It cannot tell other websites exist: their orders and products are "not found", their store
-and website codes are "unknown", and error messages only list codes in scope. Revoking stops a token immediately
-(the row stays for the audit trail). Tools switched off under *Configuration > Tools > Disabled Tools* are off for
-every token.
+Give every client its own token so one can be revoked without touching the others. Revoking takes effect
+immediately (the row stays for the audit trail). A website-limited token cannot tell other websites exist: their
+orders and products are "not found", their codes are "unknown", and it reads store-scoped values (names, prices)
+from its own websites' store views whichever store URL it calls.
 
-Upgrading from a version with a single token: the existing token keeps working. It appears as
-"Default (migrated)", unrestricted and allowed to see personal data (as before, the store switch still decides).
+## Permissions: how the three layers combine
 
-## Tools
+What a caller can actually read is the **intersection** of:
 
-Eleven tools; every one advertises `readOnlyHint: true`. No tool writes.
+1. **Store policy** — *Disabled Tools*, *Data Connectors May Read*, the personal-data switch.
+2. **The identity** — a token's own limits (tools, websites, personal data, rate), or for a connector the admin
+   role's ACL *as it is right now* plus the account being active.
+3. **The consent** (connectors) — what the person ticked.
 
-| Tool | Arguments | Returns |
-|---|---|---|
-| `get_inventory` | `sku`, `website?` | With MSI: salable qty per stock (and the websites it serves) and qty per source. Without MSI: stock item qty / in-stock. Composite products: `qty: null` plus a note to query child SKUs. |
-| `find_product` | `query`, `by?` = `auto` \| `sku` \| `name`, `page?`, `page_size?` (≤ 100) | `auto`: exact SKU if one exists, else name contains. Returns id, sku, name, type, status, visibility, price. Out-of-stock products are included even when the storefront hides them. |
-| `get_order` | `increment_id` **or** `entity_id`, `store?` | Status, totals, line items, dates in UTC and store-local. `increment_id` is unique per store view only; without `store`, every match comes back with its `store_code`. |
-| `list_orders` | `status?`, `date_from?`, `date_to?` (YYYY-MM-DD, store-local, inclusive), `store?`, `page?`, `page_size?` (≤ 100) | Order summaries, newest first. No dates = last 7 days. At most 90 days per call. The timezone used is echoed back. |
-| `list_low_stock` | `limit?` (default 10, ≤ 100), `website?`, `max_qty?` | The lowest-stock products across the catalog, lowest first ("10 items with the smallest salable qty"). With MSI: salable qty per stock (on hand + reservations − out-of-stock threshold), ranked in one query per stock and re-checked with Magento's `GetProductSalableQty`. Without MSI: stock item qty. Only products assigned to a website the stock serves are ranked. Composite, Manage Stock = No and disabled products are not ranked. |
+For connectors this is evaluated on **every request**, so changing a role, deactivating an account or tightening
+the store policy cuts a live connection at once, without waiting for a token to expire.
 
-| `get_invoice`, `get_shipment`, `get_creditmemo` | `increment_id` **or** `entity_id` **or** `order_increment_id` **or** `order_id`, `store?` | One document by its own number / id, or every document of an order. Header (dates in UTC and store-local, store code, order number), totals or tracking (carrier, tracking number, MSI source), line items. Never payment transaction data. |
-| `list_invoices`, `list_shipments`, `list_creditmemos` | `status?` (invoices: open/paid/canceled; credit memos: open/refunded/canceled), `date_from?`, `date_to?`, `store?`, `page?`, `page_size?` (≤ 100) | Summaries in a store-local date window, newest first; same window rules as `list_orders`. |
+## Personal data
 
-Limits are enforced: `page_size > 100` is rejected by the input schema (JSON-RPC `-32602`, which names the limit),
-and a range over 90 days is a tool error. Unknown SKUs, orders and store codes return a clean tool error, never a 500.
+Off by default. With `Stores > Configuration > Beehexa > MCP Server > Privacy > Expose Customer Personal Data = Yes`,
+callers that are *also* allowed to see it (a token created with `--allow-pii`, or a connection granted
+`customers:pii`) get customer name, e-mail, phone, billing and shipping addresses, and order / document comments.
+Keep in mind that this data is then sent to the AI provider the client uses. Every audit row records whether
+personal data was returned.
 
-## Security and privacy
+## Audit log and rate limits
 
-- **Read-only** by construction, and separate from the HexaSync integration (whose token can write).
-- **Bearer tokens**: 256-bit random, one per client, stored only as a SHA-256 hash and looked up by it. A missing,
-  wrong, expired or revoked token gets `401` with `WWW-Authenticate: Bearer`, and the request body is never read.
-- **Rate limits**: per token (default 60 requests/minute) and per IP for wrong tokens (default 20/minute). Over the
-  limit: `429`, `Retry-After`, JSON-RPC error `-32029`. A valid token is never blocked by someone else's failures.
-  Counters live in the Magento cache (fixed one-minute windows; may overshoot slightly under concurrency). Behind a
-  proxy or CDN, configure Magento to see the client IP, or all clients share one IP for the failed-login limit.
-- **Audit log** (`HexaSync > MCP Audit Log`): one row per request with time, token, IP, User-Agent, tool,
-  arguments, result, error, duration and whether personal data was returned. `ping` and notifications are not
-  recorded; failed logins and rate-limited requests at most once per minute per IP / token. Kept 90 days by default
-  (nightly cron). Logging never fails a request.
-- **Personal data is off by default.** Output is an allowlist, so names, e-mail, phone, addresses and order
-  comments are dropped. `Stores > Configuration > Beehexa > MCP Server > Privacy > Expose Customer Personal Data`
-  adds contact data, addresses and status history, **for tokens allowed to see personal data**. Remember that this
-  data then goes to the agent's model provider. `remote_ip`, `x_forwarded_for` and payment additional information are **never** returned.
-- **Host check (DNS-rebinding protection):** only the hosts of the store views' base URLs are accepted. Behind a
-  reverse proxy, a store host in `X-Forwarded-Host` is accepted. No CORS grant: this is a server-to-server API.
-- **Request handling:** request bodies are capped at 256 KiB. `GET`/`DELETE` → 405. Responses are `no-store` and
-  never full-page cached. No PHP session is started for the endpoint.
-- ACL (under `Beehexa_Base::hexasync`, which this module declares): `Beehexa_McpServer::config` protects the MCP
-  Server page (tokens) and the configuration section; `Beehexa_McpServer::audit_log` the audit log;
-  `Beehexa_McpServer::connect` lets a role connect AI apps; `Beehexa_McpServer::connections` lets a role see and
-  revoke every connection.
+**Audit log** (`HexaSync > MCP Audit Log`): one row per request — time, token or connection (admin user and app),
+IP, user agent, method, tool, arguments (truncated to 2 KB), result (ok / tool error / protocol error / rate limited /
+unauthorized), HTTP status, error message, duration, personal data returned. `ping` and protocol notifications
+are not recorded; failed logins and rate-limited requests at most once per minute per IP / token, and at most 60
+failed-login rows per minute in total. Kept 90 days by default; a nightly cron deletes older rows. Logging never
+fails a request.
 
-## Protocol
+**Rate limits**: per token / connection (default 60 requests per minute; a token can have its own), and per IP for
+wrong tokens (default 20 per minute) plus the OAuth endpoints. Over the limit: HTTP 429 with `Retry-After` (JSON-RPC
+error `-32029` on the MCP endpoint). A valid token is never blocked by someone else's failures. Counters live in the
+Magento cache in fixed one-minute windows and may overshoot slightly under heavy concurrency. Behind a proxy or
+CDN, configure Magento to see the real client IP, or every client shares one IP for the failed-login limit.
 
-Built on the official PHP SDK [`mcp/sdk`](https://github.com/modelcontextprotocol/php-sdk) 0.10. The endpoint serves
-both protocol eras **without sessions**:
+## Configuration reference
 
-- clients that open with `initialize` (protocol ≤ 2025-11-25, e.g. MCP Inspector 2.18), and
-- clients using the per-request `_meta` envelope (2026-07-28, e.g. Claude Code).
-
-No `Mcp-Session-Id` is issued and nothing is stored on the server: one JSON-RPC message in, one response out, which
-suits PHP-FPM.
-
-## Configuration paths
+`Stores > Configuration > Beehexa > MCP Server` (default scope only).
 
 | Path | Default | Meaning |
 |---|---|---|
-| `beehexa_mcp/general/enabled` | `0` | Endpoint on/off (off → 404) |
-| `beehexa_mcp/privacy/expose_pii` | `0` | Include customer contact data, addresses and comments (tokens allowed to see personal data only) |
-| `beehexa_mcp/tools/disabled` | — | Comma-separated tools switched off for every token |
+| `beehexa_mcp/general/enabled` | `0` | Endpoint on/off (off → 404 for everyone, connectors included) |
+| `beehexa_mcp/privacy/expose_pii` | `0` | Allow customer personal data for callers that may see it |
+| `beehexa_mcp/tools/disabled` | — | Tools switched off for every caller (comma-separated) |
 | `beehexa_mcp/limits/requests_per_minute` | `60` | Default per-token limit; `0` = none |
 | `beehexa_mcp/limits/failed_auth_per_minute` | `20` | Wrong tokens per IP before 429; `0` = none |
-| `beehexa_mcp/audit/enabled` | `1` | Record requests in the audit log |
+| `beehexa_mcp/audit/enabled` | `1` | Record requests |
 | `beehexa_mcp/audit/retention_days` | `90` | Days to keep audit rows; `0` = forever |
-
 | `beehexa_mcp/oauth/enabled` | `0` | Connectors (OAuth) on/off |
 | `beehexa_mcp/oauth/apps` | `claude,chatgpt,claude_code` | Apps allowed to connect |
 | `beehexa_mcp/oauth/allow_other_apps` | `0` | Let unknown OAuth clients ask for access |
 | `beehexa_mcp/oauth/max_scopes` | all read scopes | The most a connection may be granted |
-| `beehexa_mcp/oauth/refresh_token_days` | `30` | Connection lifetime without re-login |
+| `beehexa_mcp/oauth/refresh_token_days` | `30` | Connection lifetime without logging in again |
 
-Tokens (admin-issued and OAuth access tokens) live in table `beehexa_mcp_token`, the audit log in
-`beehexa_mcp_audit_log`, connectors in `beehexa_mcp_oauth_client` / `_request` / `_grant` / `_refresh`.
+Database tables: `beehexa_mcp_token` (admin-issued tokens and OAuth access tokens), `beehexa_mcp_audit_log`,
+`beehexa_mcp_oauth_client`, `beehexa_mcp_oauth_request`, `beehexa_mcp_oauth_grant`, `beehexa_mcp_oauth_refresh`.
+Cron: `beehexa_mcp_audit_cleanup` (03:17) and `beehexa_mcp_oauth_client_cleanup` (03:23) in the default group.
+
+## Admin pages, ACL and CLI
+
+| Page | ACL resource (under HexaSync) | Purpose |
+|---|---|---|
+| `HexaSync > MCP Server` | `Beehexa_McpServer::config` | Endpoint status and URLs, connector status + setup check, tokens (create / revoke) |
+| `HexaSync > MCP Connections` | `Beehexa_McpServer::connections` | Every OAuth connection, with Revoke |
+| `HexaSync > MCP Audit Log` | `Beehexa_McpServer::audit_log` | Request log grid |
+| consent page (reached from the app) | `Beehexa_McpServer::connect` | Lets the role connect AI apps |
+| `Stores > Configuration > … > MCP Server` | `Beehexa_McpServer::config` | Settings above |
+
+The module declares the `Beehexa_Base::hexasync` ACL resource itself, so a restricted role can be granted only the
+MCP pages and still sees the HexaSync menu.
+
+CLI: `beehexa:mcp:token:create|list|revoke` (see [Access tokens](#access-tokens)).
+
+## Security notes
+
+- **Read-only by construction**: there is no write tool, and the module does not reuse the HexaSync integration
+  token (which can write).
+- **Secrets are hashed**: access tokens, refresh tokens and authorization codes are stored as SHA-256 hashes;
+  tokens are 256-bit random and shown once.
+- **Endpoint hardening**: bodies capped at 256 KiB; `GET`/`DELETE` → 405; responses `no-store` and never
+  full-page cached; no PHP session is started; only the hosts of the store views' base URLs are accepted
+  (DNS-rebinding protection; behind a proxy, a store host in `X-Forwarded-Host` is accepted); no CORS grant on the
+  MCP endpoint (server-to-server); the scheme of OAuth URLs follows Magento's SSL offloader setting, not a client
+  header.
+- **OAuth hardening**: PKCE S256 required; exact redirect-URI matching (loopback may vary the port, for Claude
+  Code); only allowed apps; codes single-use for 60 s and a mismatch after a code is spent burns the connection;
+  refresh-token reuse revokes the connection; `iss` on every authorization response; the consent page is tied to
+  the browser that started the request and warns otherwise; client-id metadata documents are only fetched when
+  they could be accepted, over https to public addresses pinned for the fetch, without redirects, with size and
+  time limits.
+- **Known, by design**: the redirect from `/beehexa-mcp/oauth/authorize` to the consent page reveals the admin
+  path to anyone who can register a client. It cannot be hidden (the person's browser has to get there); do not
+  treat the admin path as a secret — Magento does not either. `authorize` is rate limited per IP.
+- **Behind a CDN/WAF**: make sure `/.well-known/oauth-*` and `/beehexa-mcp/*` reach Magento unmodified, and that
+  the AI app's servers can reach the store (claude.ai publishes its egress IP ranges).
+
+## Troubleshooting
+
+| Symptom | Likely cause / what to do |
+|---|---|
+| `/beehexa-mcp` answers 404 | Endpoint disabled (`General > Enable MCP Endpoint`), or the request came for a host that is not a store base URL. |
+| 401 with a valid token | Token revoked or expired (`token:list`), or — for a connection — the admin account was deactivated, lost the *Connect AI apps* permission, or the connection was revoked (`MCP Connections`). |
+| 429 | Over the per-minute limit; wait `Retry-After` seconds, or raise the limit / give the token its own. |
+| claude.ai: "Couldn't reach the MCP server" | Discovery documents not served — run **Check connector setup**; the web server handles `/.well-known/` itself; the store is not reachable from Anthropic's servers; a WAF blocks them. |
+| App says the connection failed right after login | The admin login is on a different domain than the store and the browser blocked the cookie/redirect chain; or the consent request expired (10 minutes) — start again from the app. |
+| Consent page: "Your admin role does not allow sharing any of the requested data" | Give the role the view permissions in the [scopes table](#scopes), or lower expectations in the app. |
+| A tool is missing from the list | Disabled under *Tools > Disabled Tools*, not in the token's tool list, or (connectors) the scope wasn't granted / the role lost the permission. |
+| `find_product` finds nothing but the product exists | The caller is limited to other websites. |
+| Stock looks wrong | Indexers set to "on schedule" without cron, or MSI reservations pending; `get_inventory` re-checks with Magento's own salable-qty service, `list_low_stock` ranks from the index first. |
+
+Server-side details of failures are in `var/log/system.log` / `exception.log` (prefix `Beehexa_McpServer`), never
+in responses.
+
+## Upgrading
+
+- From a build with a single access token: the token keeps working and appears as **Default (migrated)**,
+  unrestricted and allowed to see personal data (the store switch still decides). Tokens set with
+  `config:set --lock-env` are migrated too; remove the leftover `beehexa_mcp/auth/token_hash` from `env.php`
+  afterwards.
+- New ACL resources (`connect`, `connections`) are *denied* to existing restricted roles until you grant them —
+  Magento inherits "allow" from the parent only for roles that were never re-saved; re-save such roles after
+  upgrading if they should not get the new pages.
+- Run `setup:upgrade` (new tables and columns) and, in production mode, `setup:di:compile`.
 
 ## Development
 
+Layout:
+
 ```text
-Controller/Index/Index.php       POST /beehexa-mcp: enable gate → auth → rate limit → body checks → MCP transport → audit
-Model/Mcp/ServerFactory.php      mcp/sdk server + transport; registers the tools this token may use
-Model/Tool/*                     the tools (ToolInterface) and ToolPool (tools injected via etc/di.xml)
-Model/Tool/SalesDocument/*       get_*/list_* for invoices, shipments, credit memos: two classes × DocumentKind (di.xml virtual types)
-Model/Output/SalesDocumentMapper.php  allowlist for those documents (+ addresses/comments when allowed)
-Model/Auth/*                     tokens (table, value object, options), Bearer validator, request context
-Model/Scope/ScopeGuard.php       websites / store views a token may read
-Model/Privacy/PiiPolicy.php      store switch AND token permission
-Model/Http/RateLimiter.php       per-minute counters in the Magento cache
-Model/Audit/AuditLogger.php      audit rows; Cron/CleanAuditLog.php removes old ones
-Model/OAuth/*                    scopes, issuer/metadata, clients (DCR, CIMD), requests, grants, refresh tokens,
-                                 per-request authorization; Controller/Oauth/* the endpoints;
-                                 Controller/Adminhtml/Oauth/Consent.php + Observer/Adminhtml/ResumeConsent.php the consent page
-Model/Output/OrderMapper.php     order allowlist (+ PII fields when allowed)
-Model/Input/DateRange.php        store-local dates → UTC [from, to)
-dev/fixtures/                    restricted admin role; known orders, stock, a second website; SQL helper
-dev/smoke/                       end-to-end checks (curl / Python)
-Test/Unit/                       PHPUnit
+Controller/Index/Index.php             POST /beehexa-mcp: enable → auth (token or OAuth) → rate limit → body checks → MCP → audit
+Controller/Oauth/*                     register, authorize, token, revoke (frontend, no form key)
+Controller/Router/WellKnown.php        /.well-known/oauth-* → Controller/Wellknown/*
+Controller/Adminhtml/*                 MCP Server page, tokens, consent page, connections, audit log, setup check
+Observer/Adminhtml/ResumeConsent.php   brings the person back to the consent page after Magento's login / 2FA detour
+Model/Mcp/ServerFactory.php            mcp/sdk server + transport; registers only the tools the caller may use
+Model/Tool/*                           the tools (ToolInterface), ToolPool (tools injected via etc/di.xml)
+Model/Tool/SalesDocument/*             get_*/list_* for invoices, shipments, credit memos: two classes × DocumentKind
+Model/Output/*                         allowlist mappers (orders, sales documents)
+Model/Auth/*                           token table, Bearer validation, request context, token options
+Model/OAuth/*                          scopes, issuer/metadata, clients (DCR, CIMD), requests, grants, refresh tokens,
+                                       AdminScopes (ACL evaluation), TokenIssuer, RequestAuthorizer (per request)
+Model/Scope/ScopeGuard.php             websites / store views the caller may read
+Model/Privacy/PiiPolicy.php            store switch AND caller permission
+Model/Http/RateLimiter.php             per-minute counters in the Magento cache
+Model/Audit/AuditLogger.php            audit rows; Cron/* housekeeping
+dev/fixtures/                          known orders (+ invoice, tracked shipment, credit memo), stock levels, a second
+                                       website, a restricted admin role, a SQL helper — dev stores only
+dev/smoke/                             end-to-end checks (bash / Python) against a running store
+Test/Unit/                             PHPUnit
 ```
 
-Add a tool: implement `Model/Tool/ToolInterface` with a public `execute(...)` whose parameter names match the input
-schema, throw `Mcp\Server\Exception\ToolCallException` for errors the agent should see, use `ScopeGuard` for
-anything store- or website-bound, and register the class in `etc/di.xml` under `ToolPool`'s `tools` argument.
+Adding a tool: implement `Model/Tool/ToolInterface` with a public `execute(...)` whose parameter names match the
+input schema; throw `Mcp\Server\Exception\ToolCallException` for errors the agent should see; use `ScopeGuard` for
+anything store- or website-bound and `PiiPolicy` before emitting personal data; register the class in `etc/di.xml`
+under `ToolPool`'s `tools` argument; map it to a scope in `Model/OAuth/Scope.php`.
 
-`dev/` (fixtures and smoke scripts) is excluded from release archives (`.gitattributes`) and its PHP scripts refuse
-to run outside the CLI; use a source checkout or a path repository to get it.
-
-Tests, from the Magento root of a dev store with sample data (the order fixture refuses to run unless
-`system/smtp/disable = 1`; the stock fixture changes the stock of 13 sample SKUs):
+Tests (from the Magento root of a dev store with sample data; the order fixture refuses to run unless
+`system/smtp/disable = 1`, the stock fixture changes 13 sample SKUs, the websites fixture adds a website):
 
 ```bash
 vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist vendor/beehexacorp/module-mcp-server/Test/Unit
-php vendor/beehexacorp/module-mcp-server/dev/fixtures/orders.php    # known orders (+ invoice, tracked shipment, credit memo), re-dated to "now"
-php vendor/beehexacorp/module-mcp-server/dev/fixtures/stock.php     # known low stock levels + a reservation
-php vendor/beehexacorp/module-mcp-server/dev/fixtures/websites.php  # website mcp_b2b: own stock, product, order
+php vendor/beehexacorp/module-mcp-server/dev/fixtures/orders.php
+php vendor/beehexacorp/module-mcp-server/dev/fixtures/stock.php
+php vendor/beehexacorp/module-mcp-server/dev/fixtures/websites.php
 
-# from the module repo, against the running store:
-MCP_TOKEN=<token> dev/smoke/all.sh http://localhost:8090 <docker-compose-dir>
-# connectors only (enables them for the run): python3 -I dev/smoke/oauth.py http://localhost:8090 <docker-compose-dir>
+# from the module repo, against the running store (Docker compose dir for bin/magento calls):
+MCP_TOKEN=<token> dev/smoke/all.sh http://localhost:8090 <compose-dir>          # everything
+python3 -I dev/smoke/oauth.py http://localhost:8090 <compose-dir>               # connectors only (enables them for the run)
 ```
 
-When developing with a Composer **path** repository, keep the module **inside** the Magento root (e.g.
-`dev-modules/`). Magento refuses to read templates that a symlink resolves to outside the root.
+`dev/` is excluded from release archives (`.gitattributes`) and its PHP scripts refuse to run outside the CLI.
+When developing with a Composer *path* repository, keep the module inside the Magento root (e.g. `dev-modules/`):
+Magento refuses to read templates that a symlink resolves to outside the root. After adding controllers, flush all
+caches (the action list is cached).
 
 ## License
 
