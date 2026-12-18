@@ -39,13 +39,15 @@ to Magento 2 at `https://<your-store>/beehexa-mcp`. Two ways to connect:
 
 | | Supported |
 |---|---|
-| Magento Open Source / Adobe Commerce | 2.4.7 and later; 2.4.6 only when it runs on PHP 8.2 |
-| PHP | 8.2, 8.3 |
+| Magento Open Source / Adobe Commerce | 2.4.6 (on PHP 8.2), 2.4.7, 2.4.8 |
+| PHP | 8.2, 8.3, 8.4 — the floor is set by `mcp/sdk`, which needs PHP 8.2 |
 | Multi-Source Inventory | Optional: with MSI the stock tools report salable quantity per stock and source; without it they fall back to the legacy stock item |
 | Search engine | Not needed: the tools read the database, not OpenSearch |
 | Dependencies (installed by Composer) | [`mcp/sdk`](https://packagist.org/packages/mcp/sdk) 0.10.x (the official PHP MCP SDK), [`beehexacorp/magento-base`](https://packagist.org/packages/beehexacorp/magento-base) ^2.4 (the HexaSync admin menu) |
 
-Tested on Magento 2.4.8-p5 / PHP 8.3 (full test suite) and installed on 2.4.7-p10 / PHP 8.2.
+Tested on Magento 2.4.8-p5 / PHP 8.3 (full test suite) and installed on 2.4.7-p10 / PHP 8.2. The CI matrix
+(`.github/workflows/ci.yml`) covers 2.4.6 / 8.2, 2.4.7 / 8.2 + 8.3 and 2.4.8 / 8.3 + 8.4 when the repository has
+repo.magento.com keys.
 
 ## Installation
 
@@ -70,6 +72,8 @@ Notes
   Magento's own dependencies (`league/flysystem`, `web-token/jwt-framework`), which has nothing to do with this
   module.
 - Cron must run (the module's own jobs clean the audit log and expired OAuth data at night).
+- Uninstall: `php bin/magento module:uninstall Beehexa_McpServer` drops the module's tables (tokens, connections,
+  audit log) and settings. Export the audit log first if you need to keep it.
 
 ## Quick start
 
@@ -309,7 +313,12 @@ failed logins go to the admin notification inbox, the person who connected gets 
 contact addresses get both (at most one flood e-mail per address and hour). Magento's e-mail sending must work
 (`Stores > Configuration > Advanced > System > Mail Sending Settings`).
 
-**8. Tokens for servers.** Give static tokens an expiry (the default is 90 days) and, when the client has a fixed
+**8. Several domains.** The OAuth issuer is the scheme and host of the request, so a store with one domain per
+website is several "servers" to the AI apps: a connection made through `shop.example` works only through
+`shop.example`. Staff add the domain of the website they work with; `Check connector setup` tests the default
+store view's domain.
+
+**9. Tokens for servers.** Give static tokens an expiry (the default is 90 days) and, when the client has a fixed
 address, an allowed-address list. Prefer connectors for people: a connection ends by itself when the admin's
 password changes, the account is deactivated or deleted, or the connection lifetime passes.
 
@@ -325,6 +334,7 @@ password changes, the account is deactivated or deleted, or the connection lifet
 | `beehexa_mcp/tokens/default_expiry_days` | `90` | Expiry of a new token when none is chosen; `0` = never |
 | `beehexa_mcp/limits/requests_per_minute` | `60` | Default per-token limit; `0` = none |
 | `beehexa_mcp/limits/failed_auth_per_minute` | `20` | Wrong tokens per IP before 429; `0` = none |
+| `beehexa_mcp/limits/max_seconds` | `30` | Time limit per MCP request; `0` = PHP's `max_execution_time` |
 | `beehexa_mcp/audit/enabled` | `1` | Record requests |
 | `beehexa_mcp/audit/retention_days` | `90` | Days to keep audit rows; `0` = forever |
 | `beehexa_mcp/notifications/admin_inbox` | `1` | New connections and failed-login floods in the admin notification inbox |
@@ -344,7 +354,7 @@ Cron: `beehexa_mcp_audit_cleanup` (03:17) and `beehexa_mcp_oauth_client_cleanup`
 
 | Page | ACL resource (under HexaSync) | Purpose |
 |---|---|---|
-| `HexaSync > MCP Server` | `Beehexa_McpServer::config` | Endpoint status and URLs, connector status + setup check, tokens (create / revoke) |
+| `HexaSync > MCP Server` | `Beehexa_McpServer::config` | Endpoint status and URLs, connector status + setup check, tokens (create / revoke), diagnostics table for support requests |
 | `HexaSync > MCP Connections` | `Beehexa_McpServer::connections` | Every OAuth connection, with Revoke |
 | `HexaSync > MCP Audit Log` | `Beehexa_McpServer::audit_log` | Request log grid |
 | consent page (reached from the app) | `Beehexa_McpServer::connect` | Lets the role connect AI apps |
@@ -434,7 +444,11 @@ Model/Audit/AuditLogger.php            audit rows; Cron/* housekeeping
 dev/fixtures/                          known orders (+ invoice, tracked shipment, credit memo), stock levels, a second
                                        website, a restricted admin role, a SQL helper — dev stores only
 dev/smoke/                             end-to-end checks (bash / Python) against a running store
+Setup/Uninstall.php                    module:uninstall drops tables and settings
+i18n/en_US.csv                         phrases (i18n:collect-phrases); copy it for other locales
 Test/Unit/                             PHPUnit
+.github/workflows/ci.yml               lint + Magento Coding Standard on PHP 8.2–8.4; unit tests, PHPStan and
+                                       di:compile on Magento 2.4.6–2.4.8 (needs repo.magento.com keys as secrets)
 ```
 
 Adding a tool: implement `Model/Tool/ToolInterface` with a public `execute(...)` whose parameter names match the
@@ -447,6 +461,8 @@ Tests (from the Magento root of a dev store with sample data; the order fixture 
 
 ```bash
 vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist vendor/beehexacorp/module-mcp-server/Test/Unit
+vendor/bin/phpcs --standard=vendor/beehexacorp/module-mcp-server/phpcs.xml.dist -n   # Magento Coding Standard, errors
+vendor/bin/phpstan analyse -c vendor/beehexacorp/module-mcp-server/phpstan.neon.dist
 php vendor/beehexacorp/module-mcp-server/dev/fixtures/orders.php
 php vendor/beehexacorp/module-mcp-server/dev/fixtures/stock.php
 php vendor/beehexacorp/module-mcp-server/dev/fixtures/websites.php
