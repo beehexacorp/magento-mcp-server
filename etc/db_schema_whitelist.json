@@ -15,7 +15,8 @@
             "rate_limit": true,
             "kind": true,
             "grant_id": true,
-            "scopes": true
+            "scopes": true,
+            "ip_allowlist": true
         },
         "constraint": {
             "PRIMARY": true,

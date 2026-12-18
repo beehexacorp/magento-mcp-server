@@ -40,6 +40,7 @@ class TokenRepository
     /**
      * @param list<string>|null $allowedTools
      * @param list<string>|null $allowedWebsites
+     * @param list<string>|null $ipAllowlist normalised IPs / CIDR ranges (IpAllowlist::normalize), null = any address
      * @return array{0: Token, 1: string} the token and its raw secret (show once, cannot be recovered)
      * @throws LocalizedException on an invalid name or expiry
      */
@@ -49,7 +50,8 @@ class TokenRepository
         ?array $allowedTools = null,
         ?array $allowedWebsites = null,
         bool $allowPii = false,
-        ?int $rateLimit = null
+        ?int $rateLimit = null,
+        ?array $ipAllowlist = null
     ): array {
         $name = trim($name);
         if ($name === '' || mb_strlen($name) > self::MAX_NAME_LENGTH) {
@@ -75,6 +77,7 @@ class TokenRepository
             'allowed_websites' => self::encodeList($allowedWebsites),
             'allow_pii' => (int)$allowPii,
             'rate_limit' => $rateLimit,
+            'ip_allowlist' => self::encodeList($ipAllowlist),
         ]);
 
         return [$this->getById((int)$conn->lastInsertId($this->table())), $raw];

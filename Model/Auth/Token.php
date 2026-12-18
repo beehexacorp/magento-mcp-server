@@ -18,6 +18,7 @@ final class Token
      * @param list<string>|null $allowedTools null = every tool
      * @param list<string>|null $allowedWebsites website codes, null = every website
      * @param list<string>|null $scopes OAuth scopes (oauth kind only)
+     * @param list<string>|null $ipAllowlist client IPs / CIDR ranges (static kind), null = any address
      */
     public function __construct(
         public readonly int $id,
@@ -33,7 +34,8 @@ final class Token
         public readonly ?int $rateLimit = null,
         public readonly string $kind = self::KIND_STATIC,
         public readonly ?int $grantId = null,
-        public readonly ?array $scopes = null
+        public readonly ?array $scopes = null,
+        public readonly ?array $ipAllowlist = null
     ) {
     }
 
@@ -56,7 +58,8 @@ final class Token
             isset($row['rate_limit']) ? (int)$row['rate_limit'] : null,
             (string)($row['kind'] ?? self::KIND_STATIC) ?: self::KIND_STATIC,
             isset($row['grant_id']) ? (int)$row['grant_id'] : null,
-            self::jsonList($row['scopes'] ?? null)
+            self::jsonList($row['scopes'] ?? null),
+            self::jsonList($row['ip_allowlist'] ?? null)
         );
     }
 
@@ -82,7 +85,8 @@ final class Token
             $this->rateLimit,
             $this->kind,
             $this->grantId,
-            $scopes
+            $scopes,
+            $this->ipAllowlist
         );
     }
 

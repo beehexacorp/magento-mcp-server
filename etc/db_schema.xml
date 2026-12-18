@@ -21,6 +21,7 @@
         <column xsi:type="varchar" name="kind" length="10" nullable="false" default="static" comment="static (admin-issued) or oauth (access token of a connection)"/>
         <column xsi:type="int" name="grant_id" unsigned="true" nullable="true" comment="Connection (OAuth grant) the token belongs to"/>
         <column xsi:type="text" name="scopes" nullable="true" comment="JSON list of OAuth scopes"/>
+        <column xsi:type="text" name="ip_allowlist" nullable="true" comment="JSON list of client IPs / CIDR ranges, null = any"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="token_id"/>
         </constraint>

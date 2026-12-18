@@ -16,6 +16,7 @@ class Config
     public const XML_PATH_ENABLED = 'beehexa_mcp/general/enabled';
     public const XML_PATH_EXPOSE_PII = 'beehexa_mcp/privacy/expose_pii';
     public const XML_PATH_DISABLED_TOOLS = 'beehexa_mcp/tools/disabled';
+    public const XML_PATH_TOKEN_DEFAULT_EXPIRY_DAYS = 'beehexa_mcp/tokens/default_expiry_days';
     public const XML_PATH_REQUESTS_PER_MINUTE = 'beehexa_mcp/limits/requests_per_minute';
     public const XML_PATH_FAILED_AUTH_PER_MINUTE = 'beehexa_mcp/limits/failed_auth_per_minute';
     public const XML_PATH_AUDIT_ENABLED = 'beehexa_mcp/audit/enabled';
@@ -51,6 +52,12 @@ class Config
     public function getDisabledTools(): array
     {
         return $this->list(self::XML_PATH_DISABLED_TOOLS);
+    }
+
+    /** Expiry given to a new static token when none is chosen; 0 = never. */
+    public function getDefaultTokenExpiryDays(): int
+    {
+        return max(0, (int)$this->scopeConfig->getValue(self::XML_PATH_TOKEN_DEFAULT_EXPIRY_DAYS));
     }
 
     /** Default per-token limit; 0 = unlimited. */

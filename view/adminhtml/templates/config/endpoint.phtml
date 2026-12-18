@@ -142,12 +142,22 @@ $primaryUrl = $block->getPrimaryEndpointUrl();
             <div class="admin__field">
                 <label class="admin__field-label" for="beehexa-mcp-token-expires"><span><?= $escaper->escapeHtml(__('Expires')) ?></span></label>
                 <div class="admin__field-control">
+                    <?php $default = $block->getDefaultExpiryDays(); ?>
                     <select class="admin__control-select" id="beehexa-mcp-token-expires" name="expires_days">
-                        <option value=""><?= $escaper->escapeHtml(__('Never')) ?></option>
                         <?php foreach ($block->getExpiryChoices() as $days): ?>
-                            <option value="<?= (int)$days ?>"><?= $escaper->escapeHtml(__('In %1 days', $days)) ?></option>
+                            <option value="<?= (int)$days ?>" <?= $days === $default ? 'selected="selected"' : '' ?>><?= $escaper->escapeHtml(__('In %1 days', $days)) ?></option>
                         <?php endforeach; ?>
+                        <option value="0" <?= $default === 0 ? 'selected="selected"' : '' ?>><?= $escaper->escapeHtml(__('Never')) ?></option>
                     </select>
+                    <div class="admin__field-note"><?= $escaper->escapeHtml(__('Default from configuration (MCP Server > Access Tokens). Prefer an expiry: a forgotten token should stop working by itself.')) ?></div>
+                </div>
+            </div>
+            <div class="admin__field">
+                <label class="admin__field-label" for="beehexa-mcp-ip-allowlist"><span><?= $escaper->escapeHtml(__('Allowed Client Addresses')) ?></span></label>
+                <div class="admin__field-control">
+                    <input type="text" class="admin__control-text" id="beehexa-mcp-ip-allowlist" name="ip_allowlist"
+                           placeholder="<?= $escaper->escapeHtmlAttr('203.0.113.9, 2001:db8::/32') ?>"/>
+                    <div class="admin__field-note"><?= $escaper->escapeHtml(__('IP addresses or CIDR ranges the token may be used from, comma-separated. Empty = any address. Behind a proxy or CDN, Magento must see the real client address first (see README, "Going live").')) ?></div>
                 </div>
             </div>
             <div class="admin__field">

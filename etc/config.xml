@@ -13,6 +13,9 @@
             <privacy>
                 <expose_pii>0</expose_pii>
             </privacy>
+            <tokens>
+                <default_expiry_days>90</default_expiry_days>
+            </tokens>
             <limits>
                 <requests_per_minute>60</requests_per_minute>
                 <failed_auth_per_minute>20</failed_auth_per_minute>

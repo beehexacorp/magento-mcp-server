@@ -36,6 +36,14 @@
                     <comment>Selected tools are switched off for every token: they are not listed to agents and cannot be called. Tools added by later versions are on unless you select them here. Each token can be limited further.</comment>
                 </field>
             </group>
+            <group id="tokens" translate="label" type="text" sortOrder="35" showInDefault="1" showInWebsite="0" showInStore="0">
+                <label>Access Tokens</label>
+                <field id="default_expiry_days" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">
+                    <label>Default Expiry (Days)</label>
+                    <validate>validate-digits</validate>
+                    <comment>Used when a token is created without choosing an expiry (admin form default, CLI without --expires-days). 0 = never expire. A token can still be created with another expiry or none.</comment>
+                </field>
+            </group>
             <group id="limits" translate="label" type="text" sortOrder="40" showInDefault="1" showInWebsite="0" showInStore="0">
                 <label>Rate Limits</label>
                 <field id="requests_per_minute" translate="label comment" type="text" sortOrder="10" showInDefault="1" showInWebsite="0" showInStore="0" canRestore="1">

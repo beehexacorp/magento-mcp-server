@@ -44,11 +44,11 @@ class AuditLogger
     ) {
     }
 
-    public function unauthorized(string $ip, ?string $userAgent, int $httpStatus, float $startedAt): void
+    public function unauthorized(string $ip, ?string $userAgent, int $httpStatus, float $startedAt, string $reason = 'Unauthorized'): void
     {
         // Per IP once a minute, and a global cap so rotating IPs cannot flood the table.
         if ($this->once('unauthorized:' . $ip) && $this->within('unauthorized:*', self::MAX_UNAUTHORIZED_PER_MINUTE)) {
-            $this->write(null, $ip, $userAgent, null, null, null, self::UNAUTHORIZED, $httpStatus, 'Unauthorized', $startedAt, false);
+            $this->write(null, $ip, $userAgent, null, null, null, self::UNAUTHORIZED, $httpStatus, $reason, $startedAt, false);
         }
     }
 

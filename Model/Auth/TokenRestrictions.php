@@ -26,6 +26,9 @@ class TokenRestrictions
         if ($token->rateLimit !== null) {
             $out[] = sprintf('Limit: %d requests/min', $token->rateLimit);
         }
+        if ($token->ipAllowlist !== null) {
+            $out[] = 'From: ' . ($token->ipAllowlist === [] ? 'nowhere' : implode(', ', $token->ipAllowlist));
+        }
         if ($token->allowPii) {
             $out[] = 'May see personal data';
         }

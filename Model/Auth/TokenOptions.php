@@ -17,7 +17,8 @@ class TokenOptions
 {
     public function __construct(
         private readonly ToolPool $toolPool,
-        private readonly StoreManagerInterface $storeManager
+        private readonly StoreManagerInterface $storeManager,
+        private readonly IpAllowlist $ipAllowlist
     ) {
     }
 
@@ -86,6 +87,16 @@ class TokenOptions
      * @return int|null requests per minute; null = the global default
      * @throws LocalizedException
      */
+    /**
+     * @param list<string>|string|null $ips IPs / CIDR ranges, list or comma/space-separated; empty = any address
+     * @return list<string>|null null = any address
+     * @throws LocalizedException on an unparsable entry
+     */
+    public function ips(array|string|null $ips): ?array
+    {
+        return $this->ipAllowlist->normalize($ips);
+    }
+
     public function rateLimit(?string $value): ?int
     {
         $value = trim((string)$value);

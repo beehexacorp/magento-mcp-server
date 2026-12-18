@@ -36,6 +36,7 @@ class Endpoint extends Template
         private readonly TokenRestrictions $restrictions,
         private readonly ToolsSource $toolsSource,
         private readonly TokenOptions $tokenOptions,
+        private readonly TokenRequestReader $requestReader,
         array $data = []
     ) {
         parent::__construct($context, $data);
@@ -72,7 +73,13 @@ class Endpoint extends Template
      */
     public function getExpiryChoices(): array
     {
-        return TokenRequestReader::EXPIRY_CHOICES;
+        return $this->requestReader->expiryChoices();
+    }
+
+    /** 0 = never */
+    public function getDefaultExpiryDays(): int
+    {
+        return $this->requestReader->defaultExpiryDays();
     }
 
     /**

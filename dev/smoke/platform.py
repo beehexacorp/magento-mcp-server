@@ -368,7 +368,35 @@ def health_section():
           and "no-store" in (headers.get("Cache-Control") or ""), headers.get("Cache-Control") if headers else None)
 
 
-SECTIONS = [health_section, tokens_section, tools_section, scope_section, pii_section, audit_section, rate_section]
+def lifecycle_section():
+    d_id, d = create_token("smoke default expiry")
+    n_id, n = create_token("smoke never", "--expires-days=0")
+    rows = {int(r["token_id"]): r for r in sql("SELECT token_id, expires_at, ip_allowlist FROM beehexa_mcp_token WHERE token_id IN (?, ?)", d_id, n_id)}
+    exp = rows[d_id]["expires_at"]
+    days = (datetime.datetime.fromisoformat(exp) - datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)).days if exp else None
+    check("token without --expires-days gets the configured default (90 days)", days is not None and 88 <= days <= 90, exp)
+    check("--expires-days=0 = never", rows[n_id]["expires_at"] is None, rows[n_id])
+
+    rpc(d, "tools/list")  # ping is not audited
+    seen = sql("SELECT remote_ip FROM beehexa_mcp_audit_log WHERE token_id = ? ORDER BY log_id DESC LIMIT 1", d_id)
+    ip = seen[0]["remote_ip"] if seen else None
+    check("audit records the client address", bool(ip) and ip != "unknown", seen)
+    ok_id, ok = create_token("smoke ips ok", f"--ips=192.0.2.0/24,{ip}")
+    no_id, no = create_token("smoke ips other", "--ips=203.0.113.0/24,2001:db8::/32")
+    check("token allowlisted for our address -> 200", rpc(ok, "ping")[0] == 200)
+    status, body, headers = rpc(no, "ping")
+    check("token allowlisted for another address -> 401 + challenge", status == 401 and "Bearer" in (headers.get("WWW-Authenticate") or ""), (status, body))
+    row = sql("SELECT error_message FROM beehexa_mcp_audit_log WHERE outcome = 'unauthorized' AND remote_ip = ? ORDER BY log_id DESC LIMIT 1", ip)
+    check("audit: refusal names the address rule", bool(row) and "address" in (row[0]["error_message"] or ""), row)
+    check("token:list shows the allowlist", "From: 203.0.113.0/24" in magento("beehexa:mcp:token:list"))
+    try:
+        magento("beehexa:mcp:token:create", "smoke ips bad", "--ips=shop.example")
+        check("token:create refuses a hostname in --ips", False)
+    except RuntimeError as e:
+        check("token:create refuses a hostname in --ips", "Not an IP address" in str(e), str(e)[:200])
+
+
+SECTIONS = [health_section, lifecycle_section, tokens_section, tools_section, scope_section, pii_section, audit_section, rate_section]
 
 try:
     for section in SECTIONS:

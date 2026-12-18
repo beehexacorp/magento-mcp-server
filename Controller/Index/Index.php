@@ -8,6 +8,7 @@ namespace Beehexa\McpServer\Controller\Index;
 
 use Beehexa\McpServer\Model\Audit\AuditLogger;
 use Beehexa\McpServer\Model\Auth\BearerValidator;
+use Beehexa\McpServer\Model\Auth\IpAllowlist;
 use Beehexa\McpServer\Model\Auth\RequestContext;
 use Beehexa\McpServer\Model\Auth\Token;
 use Beehexa\McpServer\Model\Auth\TokenRepository;
@@ -68,7 +69,8 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         private readonly ScopeGuard $scopeGuard,
         private readonly Issuer $issuer,
         private readonly Metadata $metadata,
-        private readonly RequestAuthorizer $requestAuthorizer
+        private readonly RequestAuthorizer $requestAuthorizer,
+        private readonly IpAllowlist $ipAllowlist
     ) {
     }
 
@@ -90,12 +92,14 @@ class Index implements HttpPostActionInterface, HttpGetActionInterface, HttpDele
         // Authenticate before reading or decoding the body.
         // Valid tokens are never blocked by other clients' failures; wrong tokens are counted per IP.
         $token = $this->bearerValidator->authenticate($this->request);
-        if ($token === null) {
+        // A token used from an address outside its allowlist counts as a wrong token from that address.
+        $wrongAddress = $token !== null && $token->ipAllowlist !== null && !$this->ipAllowlist->matches($ip, $token->ipAllowlist);
+        if ($token === null || $wrongAddress) {
             $retryAfter = $this->limit('authfail:' . $ip, $this->config->getFailedAuthPerMinute());
             if ($retryAfter > 0) {
                 return $this->tooManyRequests($retryAfter); // not audited: that is what a flood wants
             }
-            $this->auditLogger->unauthorized($ip, $userAgent, 401, $startedAt);
+            $this->auditLogger->unauthorized($ip, $userAgent, 401, $startedAt, $wrongAddress ? 'Token not allowed from this address' : 'Unauthorized');
 
             return $this->jsonRpcError(401, -32001, 'Unauthorized')
                 ->setHeader('WWW-Authenticate', $this->wwwAuthenticate(), true);
