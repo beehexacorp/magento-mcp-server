@@ -488,6 +488,10 @@ MCP_TOKEN=<token> dev/smoke/all.sh http://localhost:8090 <compose-dir>          
 python3 -I dev/smoke/oauth.py http://localhost:8090 <compose-dir>               # connectors only (enables them for the run)
 ```
 
+Releasing: bump `version` in `composer.json` and the CHANGELOG heading to the same number, commit, then tag that
+commit with the same number (`git tag -a 0.2.0 -m ... && git push origin 0.2.0`). Packagist skips a tag whose
+`composer.json` version does not match it.
+
 `dev/` is excluded from release archives (`.gitattributes`) and its PHP scripts refuse to run outside the CLI.
 When developing with a Composer *path* repository, keep the module inside the Magento root (e.g. `dev-modules/`):
 Magento refuses to read templates that a symlink resolves to outside the root. After adding controllers, flush all

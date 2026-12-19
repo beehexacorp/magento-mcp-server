@@ -2,6 +2,7 @@
     "name": "beehexa/module-mcp-server",
     "description": "Magento 2 module that exposes a read-only remote MCP (Model Context Protocol) server so AI agents can query orders, products and inventory.",
     "type": "magento2-module",
+    "version": "0.1.0",
     "keywords": [
         "magento2-module",
         "magento2",
