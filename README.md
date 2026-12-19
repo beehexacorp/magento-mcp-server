@@ -12,8 +12,8 @@ to Magento 2 at `https://<your-store>/beehexa-mcp`. Two ways to connect:
 | **Connectors** | Shop staff using claude.ai, Claude Desktop or ChatGPT | Add the store as a custom connector, log in with their Magento admin account, choose what the app may read. No tokens to copy. |
 | **Access tokens** | Developers, Claude Code, MCP Inspector, the HexaSync chatbot, your own agents | An admin creates a token (limited to tools, websites, rate), the client sends it as `Authorization: Bearer`. |
 
-- Package `beehexa/module-mcp-server`, module `Beehexa_McpServer`
-- Status: 0.1.0-dev, private repository (not on Packagist yet)
+- Package [`beehexa/module-mcp-server`](https://packagist.org/packages/beehexa/module-mcp-server) on Packagist, module `Beehexa_McpServer`
+- Status: 0.1.0 (first release)
 - Design notes and plans: [beehexacorp/magento-mcp-server-specs](https://github.com/beehexacorp/magento-mcp-server-specs)
 
 ## Contents
@@ -51,19 +51,35 @@ repo.magento.com keys.
 
 ## Installation
 
-The repository is private. Give Composer a GitHub token that can read it (`auth.json` → `github-oauth`), then:
+From the Magento root, with Composer (the package is on Packagist, no extra repository needed):
 
 ```bash
-composer config repositories.beehexa-mcp-server vcs https://github.com/beehexacorp/magento-mcp-server
-composer require beehexa/module-mcp-server:dev-main
+composer require beehexa/module-mcp-server
 php bin/magento module:enable Beehexa_Base Beehexa_McpServer
 php bin/magento setup:upgrade
 php bin/magento setup:di:compile      # production mode
+php bin/magento setup:static-content:deploy -f   # production mode (admin templates)
 php bin/magento cache:flush
 ```
 
+Then turn the endpoint on: `Stores > Configuration > Beehexa > MCP Server > General > Enable MCP Endpoint = Yes`
+(it is off after installation) and continue with [Quick start](#quick-start).
+
+Upgrading to a new version:
+
+```bash
+composer update beehexa/module-mcp-server
+php bin/magento setup:upgrade && php bin/magento setup:di:compile && php bin/magento cache:flush
+```
+
+Pin a version range in `composer.json` if you prefer (`"beehexa/module-mcp-server": "^0.1"`). Release notes are in
+[CHANGELOG.md](CHANGELOG.md).
+
 Notes
 
+- Installed before 2026-12-19 under the old name `beehexacorp/module-mcp-server`? Switch with
+  `composer remove beehexacorp/module-mcp-server --no-update && composer require beehexa/module-mcp-server`;
+  tables and settings are kept (same module name).
 - `mcp/sdk` depends on the Composer plugin `php-http/discovery`. Magento 2.4.7+ roots already allow it; on an
   older root run `composer config allow-plugins.php-http/discovery true` first, otherwise a non-interactive install
   stops at the plugin prompt.

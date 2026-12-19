@@ -37,7 +37,7 @@ All are read-only (`readOnlyHint: true`).
   `composer remove beehexacorp/module-mcp-server --no-update && composer require beehexa/module-mcp-server`.
 - Magento Coding Standard: zero errors (`phpcs.xml.dist`); PHPStan level 1 clean (`phpstan.neon.dist`); GitHub
   Actions CI (lint + PHPCS on PHP 8.2–8.4; unit tests, PHPStan, `setup:di:compile` on Magento 2.4.6–2.4.8).
-- Packaging: `composer.json` version 0.1.0, `php ^8.2`, `magento/framework ^103.0.6`; `i18n/en_US.csv`;
+- Packaging: `composer.json` `php ^8.2`, `magento/framework ^103.0.6`; `i18n/en_US.csv`;
   `Setup/Uninstall` (`module:uninstall` drops tables and settings).
 - `beehexa_mcp/limits/max_seconds` (30): time limit per MCP request.
 - Admin: Diagnostics table on HexaSync > MCP Server (versions, endpoint, offloader header, mail, cron runs, audit).
