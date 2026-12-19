@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.1.0)
+## 0.1.0 — 2026-12-19
 
 First version: a read-only remote MCP server inside Magento 2.
 
