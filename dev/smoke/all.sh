@@ -35,7 +35,7 @@ else
 fi
 echo "=== unit tests"
 UNIT=$(cd "$COMPOSE_DIR" && docker compose exec -T php vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist \
-    vendor/beehexacorp/module-mcp-server/Test/Unit 2>&1)
+    vendor/beehexa/module-mcp-server/Test/Unit 2>&1)
 grep -E '^(OK|Tests:|FAILURES|ERRORS)' <<<"$UNIT"
 # Only an "OK" summary is green (grep's own status used to hide failures).
 grep -q '^OK' <<<"$UNIT" || { echo "FAIL unit tests"; rc=1; }

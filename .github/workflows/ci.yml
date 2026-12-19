@@ -85,7 +85,7 @@ jobs:
           composer config --no-plugins allow-plugins.php-http/discovery true
           composer config repositories.module path ../module
           composer config --no-plugins --json extra.magento-deploystrategy '"copy"'
-          composer require --no-interaction --no-update beehexacorp/module-mcp-server:@dev
+          composer require --no-interaction --no-update beehexa/module-mcp-server:@dev
           composer install --no-interaction --prefer-dist --no-progress
       - name: Install Magento (no sample data)
         working-directory: magento
@@ -98,10 +98,10 @@ jobs:
           php bin/magento setup:upgrade -q
       - name: Unit tests
         working-directory: magento
-        run: vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist vendor/beehexacorp/module-mcp-server/Test/Unit
+        run: vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist vendor/beehexa/module-mcp-server/Test/Unit
       - name: PHPStan
         working-directory: magento
-        run: vendor/bin/phpstan analyse --no-progress -c vendor/beehexacorp/module-mcp-server/phpstan.neon.dist
+        run: vendor/bin/phpstan analyse --no-progress -c vendor/beehexa/module-mcp-server/phpstan.neon.dist
       - name: Compile DI
         working-directory: magento
         run: php bin/magento setup:di:compile -q

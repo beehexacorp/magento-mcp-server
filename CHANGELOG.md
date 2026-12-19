@@ -33,6 +33,8 @@ All are read-only (`readOnlyHint: true`).
 
 ### Sellable (2026-12-18)
 
+- Package renamed `beehexacorp/module-mcp-server` → **`beehexa/module-mcp-server`** (2026-12-19). Existing installs:
+  `composer remove beehexacorp/module-mcp-server --no-update && composer require beehexa/module-mcp-server`.
 - Magento Coding Standard: zero errors (`phpcs.xml.dist`); PHPStan level 1 clean (`phpstan.neon.dist`); GitHub
   Actions CI (lint + PHPCS on PHP 8.2–8.4; unit tests, PHPStan, `setup:di:compile` on Magento 2.4.6–2.4.8).
 - Packaging: `composer.json` version 0.1.0, `php ^8.2`, `magento/framework ^103.0.6`; `i18n/en_US.csv`;

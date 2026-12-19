@@ -12,7 +12,7 @@ to Magento 2 at `https://<your-store>/beehexa-mcp`. Two ways to connect:
 | **Connectors** | Shop staff using claude.ai, Claude Desktop or ChatGPT | Add the store as a custom connector, log in with their Magento admin account, choose what the app may read. No tokens to copy. |
 | **Access tokens** | Developers, Claude Code, MCP Inspector, the HexaSync chatbot, your own agents | An admin creates a token (limited to tools, websites, rate), the client sends it as `Authorization: Bearer`. |
 
-- Package `beehexacorp/module-mcp-server`, module `Beehexa_McpServer`
+- Package `beehexa/module-mcp-server`, module `Beehexa_McpServer`
 - Status: 0.1.0-dev, private repository (not on Packagist yet)
 - Design notes and plans: [beehexacorp/magento-mcp-server-specs](https://github.com/beehexacorp/magento-mcp-server-specs)
 
@@ -55,7 +55,7 @@ The repository is private. Give Composer a GitHub token that can read it (`auth.
 
 ```bash
 composer config repositories.beehexa-mcp-server vcs https://github.com/beehexacorp/magento-mcp-server
-composer require beehexacorp/module-mcp-server:dev-main
+composer require beehexa/module-mcp-server:dev-main
 php bin/magento module:enable Beehexa_Base Beehexa_McpServer
 php bin/magento setup:upgrade
 php bin/magento setup:di:compile      # production mode
@@ -460,12 +460,12 @@ Tests (from the Magento root of a dev store with sample data; the order fixture 
 `system/smtp/disable = 1`, the stock fixture changes 13 sample SKUs, the websites fixture adds a website):
 
 ```bash
-vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist vendor/beehexacorp/module-mcp-server/Test/Unit
-vendor/bin/phpcs --standard=vendor/beehexacorp/module-mcp-server/phpcs.xml.dist -n   # Magento Coding Standard, errors
-vendor/bin/phpstan analyse -c vendor/beehexacorp/module-mcp-server/phpstan.neon.dist
-php vendor/beehexacorp/module-mcp-server/dev/fixtures/orders.php
-php vendor/beehexacorp/module-mcp-server/dev/fixtures/stock.php
-php vendor/beehexacorp/module-mcp-server/dev/fixtures/websites.php
+vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist vendor/beehexa/module-mcp-server/Test/Unit
+vendor/bin/phpcs --standard=vendor/beehexa/module-mcp-server/phpcs.xml.dist -n   # Magento Coding Standard, errors
+vendor/bin/phpstan analyse -c vendor/beehexa/module-mcp-server/phpstan.neon.dist
+php vendor/beehexa/module-mcp-server/dev/fixtures/orders.php
+php vendor/beehexa/module-mcp-server/dev/fixtures/stock.php
+php vendor/beehexa/module-mcp-server/dev/fixtures/websites.php
 
 # from the module repo, against the running store (Docker compose dir for bin/magento calls):
 MCP_TOKEN=<token> dev/smoke/all.sh http://localhost:8090 <compose-dir>          # everything
