@@ -497,6 +497,13 @@ When developing with a Composer *path* repository, keep the module inside the Ma
 Magento refuses to read templates that a symlink resolves to outside the root. After adding controllers, flush all
 caches (the action list is cached).
 
+## About Beehexa
+
+[Beehexa](https://www.beehexa.com/) builds HexaSync, an integration platform that keeps
+e-commerce stores in sync with ERP, CRM, POS and accounting systems.
+
+**[Company profile](https://www.beehexa.com/resources/slides/company-profile/)** · [Website](https://www.beehexa.com/) · support@beehexa.com
+
 ## License
 
 Proprietary — © Beehexa. All rights reserved.
